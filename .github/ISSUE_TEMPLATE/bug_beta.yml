@@ -1,0 +1,35 @@
+name: 🐛 Relato de Bug (Beta Tester)
+description: Reporte um erro, falha ou comportamento inesperado na versão Beta
+title: "[BUG BETA] <título do erro>"
+labels: ["beta-feedback", "bug"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Módulo Afetado
+      options:
+        - Ficha de Personagem
+        - Grimório / Magias 5E
+        - Painel de Combate
+        - Banco de Dados / Salvamento
+        - Interface / Layout
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Descrição do Bug
+      description: O que aconteceu e o que deveria ter acontecido?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para Reproduzir
+      description: Como podemos reproduzir esse erro?
+      placeholder: |
+        1. Vá para...
+        2. Clique em...
+        3. Veja o erro...
+    validations:
+      required: true
