@@ -1,0 +1,32 @@
+name: 💬 Crítica ou Sugestão (Beta Tester)
+description: Envie críticas construtivas, ideias ou sugestões para o CodexD20
+title: "[BETA] <título resumido>"
+labels: ["beta-feedback", "enhancement"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: Módulo ou Área do CodexD20
+      description: Em qual parte do sistema você notou isso?
+      options:
+        - Ficha de Personagem
+        - Grimório / Magias 5E
+        - Painel de Combate / Iniciativa
+        - Tradução (pt-BR / en)
+        - Interface / Usabilidade
+        - Outros
+    validations:
+      required: true
+  - type: textarea
+    id: critica
+    attributes:
+      label: Descrição da Crítica ou Sugestão
+      description: O que você achou? Como podemos melhorar a experiência ou as mecânicas de D&D 5E?
+      placeholder: Explicite o que funcionou bem e o que pode ser aprimorado...
+    validations:
+      required: true
+  - type: textarea
+    id: solucao
+    attributes:
+      label: Sugestão de Solução (opcional)
+      description: Como você imagina que isso deveria funcionar no CodexD20?
