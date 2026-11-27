@@ -3,12 +3,12 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { PointerEvent, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, ChevronLeft, ChevronRight, CloudFog, Crosshair, Eye, Flame, FlaskConical, Grid3X3, Hand, Maximize2, Minus, Moon, Move, Navigation, Plus, RotateCcw, Save, Shield, Skull, Snowflake, Sparkles, Sprout, Trash2, UserPlus, Users, Wand2, Brush, Eraser, Undo2, Zap, Ban, AlertTriangle, ArrowDown } from "lucide-react";
+import { ArrowLeft, Check, ChevronLeft, ChevronRight, CloudFog, Crosshair, Eye, Flame, FlaskConical, Grid3X3, Hand, Maximize2, Minus, Moon, Move, Navigation, Plus, RotateCcw, Save, Shield, Snowflake, Sparkles, Sprout, Trash2, UserPlus, Users, Wand2, Brush, Eraser, Undo2, Zap, Ban, AlertTriangle, ArrowDown } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { BATTLE_MAPS } from "@/data/battleMaps";
 import { getRacePresetImage } from "@/utils/racePresets";
 import { CodexMark } from "@/components/brand/CodexMark";
-import { PRESET_MONSTERS, STATUS_MARKERS, PresetMonster, StatusMarker } from "@/data/monsters";
+import { PRESET_MONSTERS, STATUS_MARKERS, PresetMonster } from "@/data/monsters";
 
 const BOARD_WIDTH = 1600;
 const BOARD_HEIGHT = 1000;
@@ -129,18 +129,35 @@ export default function BattleMapPage() {
   const panStartRef = useRef({ x: 0, y: 0, scrollLeft: 0, scrollTop: 0 });
 
   // Freehand Drawing state
-  const [drawings, setDrawings] = useState<SavedDrawingsState>({});
+  const [drawings, setDrawings] = useState<SavedDrawingsState>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const storedDrawings = window.localStorage.getItem(DRAWINGS_KEY);
+      return storedDrawings ? JSON.parse(storedDrawings) : {};
+    } catch {
+      return {};
+    }
+  });
   const [brushColor, setBrushColor] = useState("#ef4444");
   const [brushWidth, setBrushWidth] = useState(6);
   const [brushOpacity, setBrushOpacity] = useState(0.8);
   const [isDrawing, setIsDrawing] = useState(false);
+  const [campaignId, setCampaignId] = useState<string | null>(null);
   const activePointsRef = useRef<number[]>([]);
+  const realtimeChannelRef = useRef<any>(null);
+  const isRemoteSyncRef = useRef(false);
 
   const activeMap = BATTLE_MAPS.find(map => map.id === activeMapId) || BATTLE_MAPS[0];
   const activeTokens = useMemo(() => boards[activeMapId] || [], [boards, activeMapId]);
   const activeDrawings = useMemo(() => drawings[activeMapId] || [], [drawings, activeMapId]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const cid = params.get("campaign");
+    if (cid) {
+      window.setTimeout(() => setCampaignId(cid), 0);
+    }
+
     try {
       window.localStorage.removeItem("codex_tactical_boards_v1");
       window.localStorage.removeItem("codex_tactical_boards_v2");
@@ -148,7 +165,8 @@ export default function BattleMapPage() {
       window.localStorage.removeItem("codex_tactical_boards_v4");
     } catch {}
 
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    const storageKey = cid ? `${STORAGE_KEY}_${cid}` : STORAGE_KEY;
+    const stored = window.localStorage.getItem(storageKey);
     let restoreTimer: number | undefined;
     if (stored) {
       try {
@@ -167,15 +185,8 @@ export default function BattleMapPage() {
         }
         restoreTimer = window.setTimeout(() => setBoards(sanitized), 0);
       } catch {
-        window.localStorage.removeItem(STORAGE_KEY);
+        window.localStorage.removeItem(storageKey);
       }
-    }
-
-    const storedDrawings = window.localStorage.getItem(DRAWINGS_KEY);
-    if (storedDrawings) {
-      try {
-        setDrawings(JSON.parse(storedDrawings));
-      } catch {}
     }
 
     const loadCharacters = async () => {
@@ -189,13 +200,46 @@ export default function BattleMapPage() {
     return () => { if (restoreTimer !== undefined) window.clearTimeout(restoreTimer); };
   }, []);
 
+  // Sincronização em tempo real do Mapa Tático quando vinculado a uma Campanha (?campaign=...)
+  useEffect(() => {
+    if (!campaignId) return;
+    const ch = supabase
+      .channel(`battlemap_sync_${campaignId}`)
+      .on("broadcast", { event: "board_sync" }, (msg: any) => {
+        const payload = msg?.payload;
+        if (!payload) return;
+        isRemoteSyncRef.current = true;
+        if (payload.activeMapId) setActiveMapId(payload.activeMapId);
+        if (payload.boards) setBoards(payload.boards);
+        if (payload.drawings) setDrawings(payload.drawings);
+        window.setTimeout(() => {
+          isRemoteSyncRef.current = false;
+        }, 60);
+      })
+      .subscribe();
+    realtimeChannelRef.current = ch;
+
+    return () => {
+      realtimeChannelRef.current = null;
+      void supabase.removeChannel(ch);
+    };
+  }, [campaignId]);
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(boards));
+      const storageKey = campaignId ? `${STORAGE_KEY}_${campaignId}` : STORAGE_KEY;
+      window.localStorage.setItem(storageKey, JSON.stringify(boards));
       setSaved(true);
+      if (campaignId && realtimeChannelRef.current && !isRemoteSyncRef.current) {
+        void realtimeChannelRef.current.send({
+          type: "broadcast",
+          event: "board_sync",
+          payload: { activeMapId, boards, drawings },
+        });
+      }
     }, 180);
     return () => window.clearTimeout(timer);
-  }, [boards]);
+  }, [boards, drawings, activeMapId, campaignId]);
 
   useEffect(() => {
     window.localStorage.setItem(DRAWINGS_KEY, JSON.stringify(drawings));
@@ -276,7 +320,7 @@ export default function BattleMapPage() {
 
   // Add Monster Token
   const addMonster = (monster: PresetMonster) => {
-    const instanceId = `monster-${monster.id}-${Date.now()}-${Math.floor(Math.random()*1000)}`;
+    const instanceId = `monster-${monster.id}-${crypto.randomUUID()}`;
     const existingCount = activeTokens.filter(t => t.characterId === monster.id).length;
     const monsterName = existingCount > 0 ? `${monster.name} #${existingCount + 1}` : monster.name;
     const initialSize = gridSize * (monster.gridScale || 1);
@@ -298,7 +342,7 @@ export default function BattleMapPage() {
 
   // Add Spell Hazard Overlay
   const addHazard = (hazard: PresetHazard) => {
-    const instanceId = `hazard-${hazard.id}-${Date.now()}`;
+    const instanceId = `hazard-${hazard.id}-${crypto.randomUUID()}`;
     const pos = getNextSpawnPosition(activeTokens.length);
     const token: BoardToken = {
       id: instanceId,
@@ -505,10 +549,15 @@ export default function BattleMapPage() {
     <div className="flex min-h-screen flex-col overflow-hidden bg-[#020b0a] text-white">
       <header className="z-40 flex h-16 shrink-0 items-center justify-between border-b border-primary/15 bg-[#03100f]/95 px-4 backdrop-blur-xl md:px-6">
         <div className="flex items-center gap-3">
-          <button type="button" onClick={() => router.push("/dashboard")} className="flex h-9 items-center gap-2 rounded-lg border border-white/10 px-3 text-[9px] font-bold uppercase tracking-wider text-zinc-400 transition-colors hover:border-primary/40 hover:text-primary"><ArrowLeft className="h-3.5 w-3.5" /><span className="hidden sm:inline">Dashboard</span></button>
+          <button type="button" onClick={() => router.push(campaignId ? `/campaigns/${campaignId}` : "/dashboard")} className="flex h-9 items-center gap-2 rounded-lg border border-white/10 px-3 text-[9px] font-bold uppercase tracking-wider text-zinc-400 transition-colors hover:border-primary/40 hover:text-primary"><ArrowLeft className="h-3.5 w-3.5" /><span className="hidden sm:inline">{campaignId ? "Sala da Mesa" : "Dashboard"}</span></button>
           <span className="hidden h-6 w-px bg-white/10 sm:block" />
           <CodexMark className="hidden h-8 w-8 text-primary sm:block" />
-          <div><span className="block font-heading text-xs font-black uppercase tracking-[.16em] text-primary">Mesa tática</span><span className="hidden text-[8px] uppercase tracking-[.18em] text-zinc-600 sm:block">Editor de campo de batalha</span></div>
+          <div>
+            <span className="block font-heading text-xs font-black uppercase tracking-[.16em] text-primary">Mesa tática</span>
+            <span className="hidden text-[8px] uppercase tracking-[.18em] text-zinc-500 sm:block">
+              {campaignId ? "Sincronizada com Campanha Online" : "Editor de campo de batalha"}
+            </span>
+          </div>
         </div>
 
         {/* Toolbar Switchers */}

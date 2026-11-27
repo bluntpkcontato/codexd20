@@ -34,11 +34,14 @@ export default function LoginPage() {
       }
 
       if (isSignUp) {
-        const allowedEmailsEnv = process.env.NEXT_PUBLIC_ALLOWED_EMAILS || "";
-        const allowedEmails = allowedEmailsEnv.split(",").map(item => item.trim().toLowerCase());
-        
-        if (allowedEmailsEnv && !allowedEmails.includes(email.trim().toLowerCase())) {
-          throw new Error("Acesso restrito. Seu email não possui um convite para o Códice.");
+        const accessRes = await fetch("/api/auth/check-access", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: email.trim() }),
+        });
+        const accessData = await accessRes.json().catch(() => ({ allowed: true }));
+        if (!accessRes.ok || accessData?.allowed === false) {
+          throw new Error(accessData?.error || "Acesso restrito. Seu email não possui um convite para o Códice.");
         }
 
         const { data, error: signUpError } = await supabase.auth.signUp({
@@ -114,7 +117,7 @@ export default function LoginPage() {
           {/* Quote details */}
           <div className="relative z-10 space-y-3 max-w-md">
             <p className="font-serif italic text-lg text-primary leading-relaxed">
-              "O universo não passa de uma equação mágica aguardando solução."
+              &quot;O universo não passa de uma equação mágica aguardando solução.&quot;
             </p>
             <p className="text-xs uppercase tracking-widest text-text-secondary font-bold font-heading">
               — Mago do Códice

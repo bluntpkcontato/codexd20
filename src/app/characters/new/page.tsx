@@ -97,13 +97,18 @@ const GENDER_PROMPT_MAP: Record<AiGender, string> = {
 
 export default function CharacterWizard() {
   const router = useRouter();
-  const [step, setStep] = useState(0);
+  const [step, setStepRaw] = useState(0);
+  const [activeMobileDetail, setActiveMobileDetail] = useState<"race" | "class" | "background" | null>(null);
+  const setStep = (next: React.SetStateAction<number>) => {
+    setActiveMobileDetail(null);
+    setStepRaw(next);
+  };
   
   // Dynamic Data States
   const [classes, setClasses] = useState<any[]>(classesData);
   const [selectedRace, setSelectedRace] = useState<any>(RACES[0]);
   const [raceQuery, setRaceQuery] = useState("");
-  const [selectedSubrace, setSelectedSubrace] = useState<any>(null);
+  const [selectedSubrace, setSelectedSubrace] = useState<any>(() => SUBRACES[RACES[0]?.name]?.[0] || null);
   const [activeRacialFeature, setActiveRacialFeature] = useState<RacialFeatureDetail | null>(null);
   
   const [selectedClass, setSelectedClass] = useState<any>(classesData[0] || null);
@@ -385,7 +390,7 @@ export default function CharacterWizard() {
   };
 
   // Portrait customizer states
-  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(() => getRacePresetImage(RACES[0]?.name));
   const [showPortraitModal, setShowPortraitModal] = useState(false);
   const [customImageUrl, setCustomImageUrl] = useState("");
   const [generatingAiImage, setGeneratingAiImage] = useState(false);
@@ -433,11 +438,6 @@ export default function CharacterWizard() {
       classDetailsScrollRef.current.scrollTop = 0;
     }
   }, [selectedClass]);
-
-  // Sync default race portrait
-  useEffect(() => {
-    setImageUrl(getRacePresetImage(selectedRace?.name));
-  }, [selectedRace]);
 
   const generateAiImage = async () => {
     setGeneratingAiImage(true);
@@ -496,7 +496,6 @@ export default function CharacterWizard() {
   const [error, setError] = useState("");
 
   // ── MOBILE RESPONSIVENESS & ACCESSIBILITY STATES ──
-  const [activeMobileDetail, setActiveMobileDetail] = useState<"race" | "class" | "background" | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
   const activeStepId = wizardSteps[step]?.id;
@@ -537,14 +536,6 @@ export default function CharacterWizard() {
       body.style.overflow = "";
     };
   }, [isMobileDetailOpen]);
-
-  // A detail sheet belongs only to the selection step that opened it.
-  // Closing it on navigation prevents stale state from locking later steps.
-  useEffect(() => {
-    if (activeMobileDetail && activeMobileDetail !== activeStepId) {
-      setActiveMobileDetail(null);
-    }
-  }, [activeMobileDetail, activeStepId]);
 
   // Escape key listener for the drawer
   useEffect(() => {
@@ -813,11 +804,11 @@ export default function CharacterWizard() {
                           role="radio"
                           aria-checked={isSubSelected}
                           tabIndex={0}
-                          onClick={() => setSelectedSubrace(sub)}
+                          onClick={() => handleSelectSubrace(sub)}
                           onKeyDown={(e) => {
                             if (e.key === "Enter" || e.key === " ") {
                               e.preventDefault();
-                              setSelectedSubrace(sub);
+                              handleSelectSubrace(sub);
                             }
                           }}
                           className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all ${
@@ -848,7 +839,7 @@ export default function CharacterWizard() {
                               })()}
                             </div>
                           </div>
-                          <p className="text-[10px] text-[#8a8a93] italic mt-1.5 font-serif leading-relaxed">"{sub.desc}"</p>
+                          <p className="text-[10px] text-[#8a8a93] italic mt-1.5 font-serif leading-relaxed">&quot;{sub.desc}&quot;</p>
                           <div className="flex flex-wrap gap-1.5 mt-3">
                             {sub.traits.map((t: any, traitIdx: number) => {
                               const featureDetail = getFeatureDetail(t, "Habilidade da subraça.");
@@ -1256,7 +1247,7 @@ export default function CharacterWizard() {
           <h3 className="text-2xl font-heading font-black text-white uppercase">{selectedBackground.name}</h3>
           <div className="flex gap-2 items-start mt-2 border-l-2 border-[#c9a84c] pl-3 py-1 bg-white/[0.02] rounded-r">
             <Quote className="w-4 h-4 text-[#c9a84c] shrink-0 mt-0.5" />
-            <p className="text-xs text-[#c9a84c] italic font-serif leading-relaxed">"{selectedBackground.quote}"</p>
+            <p className="text-xs text-[#c9a84c] italic font-serif leading-relaxed">&quot;{selectedBackground.quote}&quot;</p>
           </div>
           <p className="text-xs text-[#8a8a93] mt-4 font-serif leading-relaxed">{selectedBackground.desc}</p>
         </div>
@@ -1546,45 +1537,41 @@ export default function CharacterWizard() {
     );
   };
 
-  // Subraces effect
-  useEffect(() => {
-    const subList = SUBRACES[selectedRace.name];
-    if (subList && subList.length > 0) {
-      setSelectedSubrace(subList[0]);
-    } else {
-      setSelectedSubrace(null);
-    }
+  const handleSelectRace = (race: any) => {
+    const subList = SUBRACES[race.name];
+    setSelectedRace(race);
+    setSelectedSubrace(subList && subList.length > 0 ? subList[0] : null);
+    setImageUrl(getRacePresetImage(race?.name));
     setFlexibleAttributeSelections([]);
     setFlexibleAsiMode("two-one");
     setSelectedRacialSkills([]);
     setSelectedOverlapSkills([]);
     setSelectedOriginFeat("");
     setActiveRaceTab("lore");
-  }, [selectedRace]);
+  };
 
-  // Reset flexible choices when switching subrace
-  useEffect(() => {
+  const handleSelectSubrace = (sub: any) => {
+    setSelectedSubrace(sub);
     setFlexibleAttributeSelections([]);
     setFlexibleAsiMode("two-one");
     setSelectedRacialSkills([]);
     setSelectedOverlapSkills([]);
     setSelectedOriginFeat("");
-  }, [selectedSubrace?.id]);
+  };
 
-  // Reset overlap replacement skills when background changes
-  useEffect(() => {
+  const handleSelectBackground = (bg: any) => {
+    setSelectedBackground(bg);
     setSelectedOverlapSkills([]);
-  }, [selectedBackground?.id]);
+  };
 
-  // Reset the subclass when the class changes. Level-1 subclasses are selected
-  // explicitly in the class step; later subclasses are selected on level-up.
-  useEffect(() => {
-    if (!selectedClass) return;
+  const handleSelectClass = (cls: any) => {
+    setSelectedClass(cls);
     setSelectedSubclass(null);
     setSelectedSkills([]);
     setSelectedExpertise([]);
+    setSelectedFightingStyle("");
     setActiveClassTab("lore");
-  }, [selectedClass]);
+  };
 
   // Point Buy calc
   const calculateSpentPoints = () => {
@@ -1767,9 +1754,9 @@ export default function CharacterWizard() {
       const matchedBg = BACKGROUNDS.find(b => b.name.toLowerCase() === parsed.background?.toLowerCase()) || BACKGROUNDS[0];
       const matchedAlignment = ALIGNMENTS.find(a => a.toLowerCase() === parsed.alignment?.toLowerCase()) || ALIGNMENTS[4];
       
-      setSelectedRace(matchedRace);
-      if (matchedClass) setSelectedClass(matchedClass);
-      setSelectedBackground(matchedBg);
+      handleSelectRace(matchedRace);
+      if (matchedClass) handleSelectClass(matchedClass);
+      handleSelectBackground(matchedBg);
       setAlignment(matchedAlignment);
       if (parsed.name) setName(parsed.name);
       if (parsed.lore) setAiLore(parsed.lore);
@@ -2139,7 +2126,7 @@ export default function CharacterWizard() {
                       role="option"
                       key={race.id}
                       onClick={() => {
-                        setSelectedRace(race);
+                        handleSelectRace(race);
                         setActiveMobileDetail("race");
                       }}
                       aria-selected={selectedRace.id === race.id}
@@ -2223,7 +2210,7 @@ export default function CharacterWizard() {
                     type="button"
                     key={cls.id}
                     onClick={() => {
-                      setSelectedClass(cls);
+                      handleSelectClass(cls);
                       setActiveMobileDetail("class");
                     }}
                     aria-pressed={selectedClass?.id === cls.id}
@@ -2283,7 +2270,7 @@ export default function CharacterWizard() {
                     type="button"
                     key={bg.id}
                     onClick={() => {
-                      setSelectedBackground(bg);
+                      handleSelectBackground(bg);
                       setActiveMobileDetail("background");
                     }}
                     aria-pressed={selectedBackground.id === bg.id}
@@ -2994,7 +2981,7 @@ export default function CharacterWizard() {
 
             {(!isSpellcaster && !hasRacialCantripChoice) ? (
               <div className="bg-[#0f0f18]/80 border border-primary/20 rounded-2xl p-10 text-center space-y-4">
-                <p className="text-sm text-[#8a8a93] font-serif italic">"Sua força reside no aço de sua espada e na tenacidade do seu escudo."</p>
+                <p className="text-sm text-[#8a8a93] font-serif italic">&quot;Sua força reside no aço de sua espada e na tenacidade do seu escudo.&quot;</p>
                 <div className="flex justify-between items-center max-w-sm mx-auto">
                   <button onClick={() => setStep(getStepIndex("skills"))} className="text-xs text-[#8a8a93] hover:text-white transition-colors">Voltar</button>
                   <Button onClick={() => setStep(getStepIndex("identity"))} className="btn-gold text-xs">Avançar para Identidade</Button>
@@ -3190,7 +3177,7 @@ export default function CharacterWizard() {
 
                 {aiLore && (
                   <div className="rounded-xl p-4 border border-purple-500/20 text-xs text-purple-200 leading-relaxed font-serif italic border-l-2 border-purple-500/50 pl-4 bg-purple-950/5 animate-scale-in">
-                    "{aiLore}"
+                    &quot;{aiLore}&quot;
                   </div>
                 )}
               </div>
@@ -3231,7 +3218,7 @@ export default function CharacterWizard() {
           <div className="space-y-6 animate-scale-in max-w-2xl mx-auto w-full">
             <div className="text-center space-y-2">
               <h2 className="text-4xl font-heading font-black text-[#c9a84c] uppercase tracking-widest">Consagração da Lenda</h2>
-              <p className="text-[#8a8a93] text-xs font-serif italic">"Verifique as escrituras de sua história. Se tudo estiver correto, sele o pacto."</p>
+              <p className="text-[#8a8a93] text-xs font-serif italic">&quot;Verifique as escrituras de sua história. Se tudo estiver correto, sele o pacto.&quot;</p>
             </div>
 
             <div className="bg-[#0f0f18]/80 border border-primary/20 rounded-2xl overflow-hidden shadow-2xl">
@@ -3294,7 +3281,7 @@ export default function CharacterWizard() {
               )}
 
               <div className="p-6 bg-black/10 font-serif italic text-xs text-[#8a8a93] leading-relaxed border-t border-white/5">
-                "{aiLore || `Uma nova lenda surge na Costa da Espada. ${name}, o ${selectedRace.name} ${selectedClass?.name || "Guerreiro"}, inicia seu conto sob a vigília das estrelas.`}"
+                &quot;{aiLore || `Uma nova lenda surge na Costa da Espada. ${name}, o ${selectedRace.name} ${selectedClass?.name || "Guerreiro"}, inicia seu conto sob a vigília das estrelas.`}&quot;
               </div>
             </div>
 

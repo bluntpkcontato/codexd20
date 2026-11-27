@@ -5,7 +5,7 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
 if (!supabaseUrl || !supabaseAnonKey) {
-  console.warn(" Supabase URL ou Anon Key ausentes. Usando fallback Mock/LocalStorage.");
+  console.warn("Supabase URL ou Anon Key ausentes. Usando fallback Mock/LocalStorage.");
 }
 
 // Helper to get local user
@@ -15,7 +15,16 @@ const getLocalUser = () => {
   return user ? JSON.parse(user) : null;
 };
 
-// Fallback Mock Client para funcionar sem Supabase configurado
+const emitMockPgChange = (table: string, eventType: string, newRow: any) => {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') return;
+  try {
+    const bc = new BroadcastChannel('codex_mock_pg_changes');
+    bc.postMessage({ table, eventType, new: newRow });
+    bc.close();
+  } catch {}
+};
+
+// Fallback Mock Client para funcionar sem Supabase configurado (com BroadcastChannel Realtime entre abas)
 const mockSupabase = {
   auth: {
     getUser: async () => ({ data: { user: getLocalUser() }, error: null }),
@@ -47,27 +56,82 @@ const mockSupabase = {
       return { data: { subscription: { unsubscribe: () => {} } } };
     }
   },
+  rpc: async (fnName: string, params?: Record<string, any>) => {
+    if (typeof window === 'undefined') return { data: null, error: null };
+    if (fnName === 'join_campaign_by_code') {
+      const user = getLocalUser();
+      if (!user) return { data: null, error: { message: 'Autenticação necessária' } };
+      const code = String(params?.p_invite_code || '').trim().toUpperCase();
+      const campaigns = JSON.parse(localStorage.getItem('codex_mock_campaigns') || '[]');
+      const found = campaigns.find((c: any) => String(c.invite_code || '').trim().toUpperCase() === code);
+      if (!found) {
+        return { data: null, error: { message: 'Código de convite inválido' } };
+      }
+      const members = JSON.parse(localStorage.getItem('codex_mock_campaign_members') || '[]');
+      const existingIdx = members.findIndex(
+        (m: any) => m.campaign_id === found.id && m.user_id === user.id
+      );
+      const memberRecord = {
+        campaign_id: found.id,
+        user_id: user.id,
+        character_id: params?.p_character_id || null,
+        role: found.master_id === user.id ? 'master' : 'player',
+        joined_at: new Date().toISOString(),
+      };
+      if (existingIdx >= 0) {
+        members[existingIdx] = { ...members[existingIdx], ...memberRecord };
+      } else {
+        members.push(memberRecord);
+      }
+      localStorage.setItem('codex_mock_campaign_members', JSON.stringify(members));
+      emitMockPgChange('campaign_members', 'INSERT', memberRecord);
+      return { data: found.id, error: null };
+    }
+    return { data: null, error: null };
+  },
   from: (table: string) => {
     return {
       select: () => {
         const qb: any = {
           _single: false,
+          _maybeSingle: false,
           _filters: [] as {col: string, val: any}[],
+          _inFilters: [] as {col: string, vals: any[]}[],
+          _order: null as { col: string; ascending: boolean } | null,
+          _limit: null as number | null,
           eq: (col: string, val: any) => { qb._filters.push({ col, val }); return qb; },
-          in: (col: string, val: any) => qb,
-          order: (col: string, options?: any) => qb,
-          limit: (val: number) => qb,
+          in: (col: string, vals: any[]) => { qb._inFilters.push({ col, vals: Array.isArray(vals) ? vals : [] }); return qb; },
+          order: (col: string, options?: any) => { qb._order = { col, ascending: options?.ascending !== false }; return qb; },
+          limit: (val: number) => { qb._limit = val; return qb; },
           range: (from: number, to: number) => qb,
           single: () => { qb._single = true; return qb; },
+          maybeSingle: () => { qb._maybeSingle = true; return qb; },
           then: (resolve: any) => {
             if (typeof window !== 'undefined') {
               let data = JSON.parse(localStorage.getItem(`codex_mock_${table}`) || '[]');
               qb._filters.forEach((f: any) => {
                 data = data.filter((item: any) => item[f.col] === f.val);
               });
-              resolve({ data: qb._single ? (data.length > 0 ? data[0] : null) : data, error: null });
+              qb._inFilters.forEach((inf: any) => {
+                data = data.filter((item: any) => inf.vals.includes(item[inf.col]));
+              });
+              if (qb._order) {
+                const { col, ascending } = qb._order;
+                data = [...data].sort((a: any, b: any) => {
+                  if (a[col] === b[col]) return 0;
+                  return (a[col] > b[col] ? 1 : -1) * (ascending ? 1 : -1);
+                });
+              }
+              if (qb._limit !== null) {
+                data = data.slice(0, qb._limit);
+              }
+              if (qb._single || qb._maybeSingle) {
+                resolve({ data: data.length > 0 ? data[0] : null, error: null });
+              } else {
+                resolve({ data, error: null });
+              }
             } else {
-              resolve({ data: qb._single ? null : [], error: null });
+              resolve({ data: (qb._single || qb._maybeSingle) ? null : [], error: null });
             }
           }
         };
@@ -80,11 +144,14 @@ const mockSupabase = {
           }
 
           const list = JSON.parse(localStorage.getItem(`codex_mock_${table}`) || '[]');
-          const newItems = rows.map(row => ({
-            id: `local-${crypto.randomUUID()}`,
+          const arr = Array.isArray(rows) ? rows : [rows];
+          const newItems = arr.map(row => ({
+            id: row.id || `local-${crypto.randomUUID()}`,
+            created_at: row.created_at || new Date().toISOString(),
             ...row,
           }));
           localStorage.setItem(`codex_mock_${table}`, JSON.stringify([...list, ...newItems]));
+          newItems.forEach((it) => emitMockPgChange(table, 'INSERT', it));
           return Promise.resolve({
             data: single ? (newItems[0] ?? null) : newItems,
             error: null,
@@ -108,8 +175,16 @@ const mockSupabase = {
           then: (cb: any) => {
             if (typeof window === 'undefined') return cb({ data: [], error: null });
             let list = JSON.parse(localStorage.getItem(`codex_mock_${table}`) || '[]');
-            list = list.map((item: any) => item[col] === val ? { ...item, ...data } : item);
+            let updatedRow: any = null;
+            list = list.map((item: any) => {
+              if (item[col] === val) {
+                updatedRow = { ...item, ...data };
+                return updatedRow;
+              }
+              return item;
+            });
             localStorage.setItem(`codex_mock_${table}`, JSON.stringify(list));
+            if (updatedRow) emitMockPgChange(table, 'UPDATE', updatedRow);
             cb({ data: list.filter((i: any) => i[col] === val), error: null });
           }
         })
@@ -124,21 +199,97 @@ const mockSupabase = {
           }
         })
       }),
-      upsert: (data: any) => ({
-        then: (cb: any) => {
-           // Simulação simples de upsert salvando global
-           if (typeof window !== 'undefined') localStorage.setItem(`codex_mock_${table}`, JSON.stringify([data]));
-           cb({ data, error: null });
-        }
-      })
+      upsert: (data: any, opts?: { onConflict?: string }) => {
+        const execute = () => {
+          if (typeof window === 'undefined') return Promise.resolve({ data: null, error: null });
+          const list = JSON.parse(localStorage.getItem(`codex_mock_${table}`) || '[]');
+          const rows = Array.isArray(data) ? data : [data];
+          const conflictKey = opts?.onConflict || 'id';
+          const nextList = [...list];
+
+          rows.forEach((row) => {
+            const idx = nextList.findIndex((existing: any) => existing[conflictKey] !== undefined && existing[conflictKey] === row[conflictKey]);
+            if (idx >= 0) {
+              nextList[idx] = { ...nextList[idx], ...row, updated_at: new Date().toISOString() };
+              emitMockPgChange(table, 'UPDATE', nextList[idx]);
+            } else {
+              const created = { id: row.id || `local-${crypto.randomUUID()}`, ...row, updated_at: new Date().toISOString() };
+              nextList.push(created);
+              emitMockPgChange(table, 'INSERT', created);
+            }
+          });
+
+          localStorage.setItem(`codex_mock_${table}`, JSON.stringify(nextList));
+          return Promise.resolve({ data: rows, error: null });
+        };
+
+        return {
+          select: () => ({
+            single: () => ({ then: (resolve: any) => execute().then((r) => resolve({ data: r.data?.[0] ?? null, error: null })) }),
+            then: (resolve: any) => execute().then(resolve),
+          }),
+          then: (resolve: any) => execute().then(resolve),
+        };
+      }
     };
   },
-  channel: () => ({
-    on: () => ({ subscribe: () => {} }),
-    send: async () => {},
-    unsubscribe: async () => {}
-  }),
-  removeChannel: async () => {},
+  channel: (channelName: string) => {
+    const broadcastHandlers: { event: string; cb: (msg: any) => void }[] = [];
+    const pgHandlers: { filter: any; cb: (payload: any) => void }[] = [];
+    let bc: BroadcastChannel | null = null;
+    let pgBc: BroadcastChannel | null = null;
+
+    const chObj: any = {
+      on: (type: string, filter: any, cb?: any) => {
+        if (type === 'broadcast' && cb) {
+          broadcastHandlers.push({ event: filter?.event || '*', cb });
+        } else if (type === 'postgres_changes' && cb) {
+          pgHandlers.push({ filter, cb });
+        }
+        return chObj;
+      },
+      subscribe: (statusCb?: (status: string) => void) => {
+        if (typeof window !== 'undefined' && typeof BroadcastChannel !== 'undefined') {
+          bc = new BroadcastChannel(`codex_rt_${channelName}`);
+          bc.onmessage = (ev) => {
+            const msg = ev.data;
+            broadcastHandlers.forEach((h) => {
+              if (h.event === '*' || h.event === msg?.event) {
+                h.cb(msg);
+              }
+            });
+          };
+          if (pgHandlers.length > 0) {
+            pgBc = new BroadcastChannel('codex_mock_pg_changes');
+            pgBc.onmessage = (ev) => {
+              const msg = ev.data;
+              pgHandlers.forEach((h) => {
+                if (!h.filter?.table || h.filter.table === msg?.table) {
+                  h.cb({ eventType: msg.eventType, new: msg.new });
+                }
+              });
+            };
+          }
+        }
+        if (statusCb) statusCb('SUBSCRIBED');
+        return chObj;
+      },
+      send: async (msg: { type: string; event: string; payload: any }) => {
+        if (bc) {
+          bc.postMessage(msg);
+        }
+        return 'ok';
+      },
+      unsubscribe: async () => {
+        bc?.close();
+        pgBc?.close();
+      }
+    };
+    return chObj;
+  },
+  removeChannel: async (ch: any) => {
+    if (ch?.unsubscribe) await ch.unsubscribe();
+  },
   storage: {
     from: () => ({
       upload: async () => ({ error: null }),

@@ -18,6 +18,7 @@ import { GrimoireCard, GrimoireButton, ActionBadge, EmptyState, LoadingSkeleton 
 import { CodexMark } from "@/components/brand/CodexMark";
 import { DiceRoller3D } from "@/components/dashboard/DiceRoller3D";
 import { TacticalBoardPreview } from "@/components/dashboard/TacticalBoardPreview";
+import { CampaignsPanel } from "@/components/dashboard/CampaignsPanel";
 
 // Class details for visual themes
 const CLASS_THEMES: Record<string, { gradient: string; accent: string; image?: string; quote: string }> = {
@@ -600,6 +601,9 @@ export default function DashboardPage() {
           <aside className="col-span-12 space-y-7 lg:col-span-4">
             {/* Dice Roller Oráculo */}
             <DiceRoller3D />
+
+            {/* Campanhas Online & Mesas Realtime */}
+            <CampaignsPanel />
 
             <div className="space-y-3">
               <h3 className="text-xs font-heading font-bold text-primary/70 uppercase tracking-widest text-left">Mesa de jogo</h3>

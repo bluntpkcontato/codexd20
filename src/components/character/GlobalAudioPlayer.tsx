@@ -8,10 +8,8 @@ export default function GlobalAudioPlayer() {
   const pathname = usePathname();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {
-    setIsMounted(true);
     // Recupera a preferência anterior do usuário
     const savedPlayState = localStorage.getItem("codex_music_enabled") === "true";
     
@@ -73,8 +71,6 @@ export default function GlobalAudioPlayer() {
   const handleFloatingButtonClick = () => {
     window.dispatchEvent(new Event("codex-music-toggle"));
   };
-
-  if (!isMounted) return null;
 
   return (
     <>

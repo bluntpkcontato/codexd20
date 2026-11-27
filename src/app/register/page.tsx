@@ -33,14 +33,17 @@ export default function RegisterPage() {
         return;
       }
 
-      const allowedEmailsEnv = process.env.NEXT_PUBLIC_ALLOWED_EMAILS || "";
-      const allowedEmails = allowedEmailsEnv.split(",").map(item => item.trim().toLowerCase());
-      
-      if (allowedEmailsEnv && !allowedEmails.includes(formData.email.trim().toLowerCase())) {
-        throw new Error("Acesso restrito. Seu email não possui um convite para o Códice.");
+      const accessRes = await fetch("/api/auth/check-access", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: formData.email.trim() }),
+      });
+      const accessData = await accessRes.json().catch(() => ({ allowed: true }));
+      if (!accessRes.ok || accessData?.allowed === false) {
+        throw new Error(accessData?.error || "Acesso restrito. Seu email não possui um convite para o Códice.");
       }
 
-      const { error: signUpError } = await supabase.auth.signUp({
+      const { data, error: signUpError } = await supabase.auth.signUp({
         email: formData.email,
         password: formData.password,
         options: {
@@ -50,8 +53,22 @@ export default function RegisterPage() {
         },
       });
       if (signUpError) throw signUpError;
+
+      if (data?.session) {
+        router.push("/dashboard");
+        return;
+      }
+
+      const { error: loginError } = await supabase.auth.signInWithPassword({
+        email: formData.email,
+        password: formData.password,
+      });
+      if (!loginError) {
+        router.push("/dashboard");
+        return;
+      }
       
-      setSuccess("Pacto selado! Registro efetuado com sucesso. Redirecionando...");
+      setSuccess("Pacto selado! Verifique seu e-mail para confirmar a conta. Redirecionando...");
       setTimeout(() => router.push("/login"), 2000);
     } catch (err: any) {
       setError(err.message || "A invocação do registro falhou.");
@@ -94,7 +111,7 @@ export default function RegisterPage() {
           {/* Quote details */}
           <div className="relative z-10 space-y-3 max-w-md">
             <p className="font-serif italic text-lg text-primary leading-relaxed">
-              "Pela fé sou o escudo divino que ergue os justos e bane o mal."
+              &quot;Pela fé sou o escudo divino que ergue os justos e bane o mal.&quot;
             </p>
             <p className="text-xs uppercase tracking-widest text-text-secondary font-bold font-heading">
               — Clérigo do Códice

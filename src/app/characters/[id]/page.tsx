@@ -37,6 +37,25 @@ import { DndChatbot } from "@/components/DndChatbot";
 import { OptimizedLoopVideo } from "@/components/OptimizedLoopVideo";
 import { SITE_ART } from "@/data/siteArt";
 
+function rollDiceTotal(count: number, sides: number): number {
+  const safeCount = Math.max(1, count);
+  const safeSides = Math.max(1, sides);
+  const buf = new Uint32Array(safeCount);
+  if (typeof globalThis.crypto !== "undefined" && typeof globalThis.crypto.getRandomValues === "function") {
+    globalThis.crypto.getRandomValues(buf);
+    let sum = 0;
+    for (let i = 0; i < safeCount; i++) {
+      sum += (buf[i] % safeSides) + 1;
+    }
+    return sum;
+  }
+  let fallback = 0;
+  for (let i = 0; i < safeCount; i++) {
+    fallback += Math.floor(Math.random() * safeSides) + 1;
+  }
+  return fallback;
+}
+
 
 // ─── Dados do Sistema ────────────────────────────────────────────────────────
 const ATTR_INFO: Record<string, { name: string; icon: any; color: string; description: string; examples: string }> = {
@@ -452,10 +471,7 @@ export default function CharacterSheetPage() {
     const parts = diceStr.toLowerCase().split('d');
     const count = parseInt(parts[0]) || 1;
     const sides = parseInt(parts[1]) || 6;
-    let total = 0;
-    for (let i = 0; i < count; i++) {
-      total += Math.floor(Math.random() * sides) + 1;
-    }
+    const total = rollDiceTotal(count, sides);
     setRollLog(p => [{
       label: `Dano (${source})`,
       result: total,

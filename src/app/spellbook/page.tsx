@@ -8,49 +8,50 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Search, BookOpen, Star, ChevronLeft, Filter, Zap, Globe, Clock, Target, Hourglass, X } from "lucide-react";
 
-import spellsDataEn from "@/data/spells.json";
 import spellsDataPt from "@/data/spells_pt.json";
+import { spellMatchesClass } from "@/utils/dndMath";
 import { OptimizedLoopVideo } from "@/components/OptimizedLoopVideo";
 import { SITE_ART } from "@/data/siteArt";
 
-const ptMap = new Map((spellsDataPt as any[]).map(s => [s.id, s]));
+const FAVORITES_STORAGE_KEY = "codex_spell_favorites_v1";
 
-// Map spell fields from translated database
-const SPELLS = (spellsDataEn as any[]).map((s, idx) => {
-  const pt = ptMap.get(s?.id || "");
-  const raw = s?.raw_data || {};
-  const sName = s?.name_pt || s?.name_en || s?.name || raw.name || "Magia Sem Nome";
-  
-  const finalName = pt?.name_pt || sName;
-  const originalName = s?.name_en || raw.name || "Unnamed Spell";
-  const descText = pt?.description || pt?.description_pt || s?.description_pt || s?.description_en || (raw.desc ? raw.desc.join("\n") : "Sem descrição disponível.");
+// Catálogo unificado enxuto em pt-BR (elimina 968 KB de spells.json duplicado no bundle cliente)
+const SPELLS = (spellsDataPt as any[]).map((pt, idx) => {
+  const finalName = pt?.name_pt || pt?.name_en || "Magia Sem Nome";
+  const originalName = pt?.name_en || finalName;
+  const descText = pt?.description || "Sem descrição disponível.";
+  const baseClasses: string[] = Array.isArray(pt?.classes) ? [...pt.classes] : [];
+  if (spellMatchesClass(pt, "Artífice") && !baseClasses.includes("Artífice")) {
+    baseClasses.push("Artífice");
+  }
 
   return {
     id: idx + 1,
-    slug: s?.id || `spell-${idx}`,
+    slug: pt?.id || `spell-${idx}`,
+    rawSpell: pt,
     name: finalName,
     original: originalName,
     nameLower: finalName.toLowerCase(),
     originalLower: originalName.toLowerCase(),
     descLower: descText.toLowerCase(),
-    level: pt?.level !== undefined ? pt.level : (raw.level || 0),
-    school: pt?.school || raw.school?.name || "Evocação",
-    castingTime: pt?.casting_time || raw.casting_time || "1 ação",
-    range: pt?.range || raw.range || "9 metros",
-    components: pt?.components || (raw.components ? raw.components.join(", ") : "V, S"),
-    duration: pt?.duration || raw.duration || "Instantânea",
-    concentration: pt?.concentration !== undefined ? pt.concentration : (raw.concentration || false),
-    ritual: pt?.ritual !== undefined ? pt.ritual : (raw.ritual || false),
-    classes: pt?.classes || (raw.classes ? raw.classes.map((c:any) => c.name) : []),
-    tags: [String(pt?.school || raw.school?.name || "evocação").toLowerCase()],
+    level: pt?.level !== undefined ? pt.level : 0,
+    school: pt?.school || "Evocação",
+    castingTime: pt?.casting_time || "1 ação",
+    range: pt?.range || "9 metros",
+    components: pt?.components || "V, S",
+    duration: pt?.duration || "Instantânea",
+    concentration: Boolean(pt?.concentration),
+    ritual: Boolean(pt?.ritual),
+    classes: baseClasses,
+    tags: [String(pt?.school || "evocação").toLowerCase()],
     description: descText,
-    hasTranslation: !!(pt && pt.description && pt.description.length > 5),
+    hasTranslation: Boolean(pt?.description && pt.description.length > 5),
   };
 });
 
 const SCHOOLS = ["Todas", "Evocação", "Abjuração", "Encantamento", "Transmutação", "Adivinhação", "Conjuração", "Ilusão", "Necromancia"];
 const LEVELS = ["Todos", "Truque", "1", "2", "3", "4", "5", "6", "7", "8", "9"];
-const CLASSES_FILTER = ["Todas", "Mago", "Clérigo", "Druida", "Bardo", "Feiticeiro", "Bruxo", "Paladino", "Patrulheiro"];
+const CLASSES_FILTER = ["Todas", "Mago", "Clérigo", "Druida", "Bardo", "Feiticeiro", "Bruxo", "Paladino", "Patrulheiro", "Artífice"];
 
 const SCHOOL_COLORS: Record<string, { badge: string; glow: string; accent: string }> = {
   "Evocação":    { badge: "text-orange-400 border-orange-400/40 bg-orange-400/10", glow: "shadow-orange-500/20", accent: "#f97316" },
@@ -85,15 +86,33 @@ export default function SpellbookPage() {
   const [school, setSchool] = useState("Todas");
   const [levelFilter, setLevelFilter] = useState("Todos");
   const [classFilter, setClassFilter] = useState("Todas");
-  const [favorites, setFavorites] = useState<number[]>([]);
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.map(String) : [];
+    } catch {
+      return [];
+    }
+  });
   const [selected, setSelected] = useState<any>(null);
   const [showFilters, setShowFilters] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favorites));
+    } catch {}
+  }, [favorites]);
 
   const filtered = useMemo(() => {
     const searchLower = (deferredSearch || "").trim().toLowerCase();
     
     return SPELLS.filter(s => {
+      if (onlyFavorites && !favorites.includes(s.slug)) return false;
+
       // Filtragem por filtros rápidos primeiro (extremamente rápidas)
       const matchSchool = school === "Todas" || s.school === school;
       if (!matchSchool) return false;
@@ -117,11 +136,11 @@ export default function SpellbookPage() {
 
       return true;
     });
-  }, [deferredSearch, school, levelFilter, classFilter]);
+  }, [deferredSearch, school, levelFilter, classFilter, onlyFavorites, favorites]);
 
-  const toggleFav = (id: number, e?: React.MouseEvent) => {
+  const toggleFav = (slug: string, e?: React.MouseEvent) => {
     e?.stopPropagation();
-    setFavorites(prev => prev.includes(id) ? prev.filter(f => f !== id) : [...prev, id]);
+    setFavorites(prev => prev.includes(slug) ? prev.filter(f => f !== slug) : [...prev, slug]);
   };
 
   const schoolStyle = selected ? SCHOOL_COLORS[selected.school] : null;
@@ -174,8 +193,17 @@ export default function SpellbookPage() {
             <BookOpen className="w-5 h-5 text-[#9c8033]" />
             <h1 className="text-lg font-heading font-black tracking-wider text-primary uppercase">Grimório de Magias</h1>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-muted-foreground text-xs font-serif italic">{filtered.length} magia{filtered.length !== 1 ? "s" : ""}</span>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <span className="text-muted-foreground text-xs font-serif italic hidden sm:inline">{filtered.length} magia{filtered.length !== 1 ? "s" : ""}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              className={`cursor-pointer text-xs ${onlyFavorites ? "border-yellow-400/60 bg-yellow-400/10 text-yellow-300" : "border-primary/40 text-primary hover:bg-primary/10"}`}
+              onClick={() => setOnlyFavorites(!onlyFavorites)}
+            >
+              <Star className={`w-3.5 h-3.5 mr-1.5 ${onlyFavorites ? "fill-current text-yellow-400" : ""}`} />
+              Favoritas ({favorites.length})
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -340,10 +368,10 @@ export default function SpellbookPage() {
                             </div>
                           </div>
                           <button
-                            onClick={e => toggleFav(spell.id, e)}
-                            className={`transition-all shrink-0 p-1.5 rounded-full hover:bg-primary/5 cursor-pointer ${favorites.includes(spell.id) ? "text-yellow-400" : "text-muted-foreground/30 hover:text-yellow-400"}`}
+                            onClick={e => toggleFav(spell.slug, e)}
+                            className={`transition-all shrink-0 p-1.5 rounded-full hover:bg-primary/5 cursor-pointer ${favorites.includes(spell.slug) ? "text-yellow-400" : "text-muted-foreground/30 hover:text-yellow-400"}`}
                           >
-                            <Star className={`w-4 h-4 ${favorites.includes(spell.id) ? "fill-current" : ""}`} />
+                            <Star className={`w-4 h-4 ${favorites.includes(spell.slug) ? "fill-current" : ""}`} />
                           </button>
                         </div>
                       </div>
@@ -465,15 +493,15 @@ export default function SpellbookPage() {
 
                   {/* Favorite button */}
                   <button
-                    onClick={() => toggleFav(selected.id)}
+                    onClick={() => toggleFav(selected.slug)}
                     className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border transition-all font-heading font-bold text-xs uppercase tracking-wider cursor-pointer ${
-                      favorites.includes(selected.id)
+                      favorites.includes(selected.slug)
                         ? "bg-yellow-400/10 border-yellow-400/40 text-yellow-400"
                         : "border-primary/20 text-muted-foreground hover:border-primary/45 hover:text-primary"
                     }`}
                   >
-                    <Star className={`w-3.5 h-3.5 ${favorites.includes(selected.id) ? "fill-current" : ""}`} />
-                    {favorites.includes(selected.id) ? "Nos Favoritos" : "Adicionar aos Favoritos"}
+                    <Star className={`w-3.5 h-3.5 ${favorites.includes(selected.slug) ? "fill-current" : ""}`} />
+                    {favorites.includes(selected.slug) ? "Nos Favoritos" : "Adicionar aos Favoritos"}
                   </button>
                 </div>
               </div>

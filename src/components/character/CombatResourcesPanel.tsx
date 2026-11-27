@@ -247,7 +247,7 @@ export default function CombatResourcesPanel({
                           } else {
                             const nextUsed = [...currentUsed, runeName];
                             saveCharacterChanges({ stats: { usedRunes: nextUsed } });
-                            let label = `Ativou Runa: ${runeName}`;
+                            const label = `Ativou Runa: ${runeName}`;
                             if (runeName.includes("Fogo")) {
                               const r1 = Math.floor(Math.random() * 6) + 1;
                               const r2 = Math.floor(Math.random() * 6) + 1;

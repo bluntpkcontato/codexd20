@@ -68,7 +68,7 @@ export default function RaceFeatureDetailsModal({ feature, onClose }: RaceFeatur
           <div className="space-y-1">
             <span className="text-[9px] text-[#c9a84c] uppercase font-bold tracking-widest block">Resumo</span>
             <p className="text-xs text-white leading-relaxed font-serif italic">
-              "{feature.shortDescription || "Sem descrição disponível."}"
+              &quot;{feature.shortDescription || "Sem descrição disponível."}&quot;
             </p>
           </div>
 
