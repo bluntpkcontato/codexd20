@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getApiAuthHeaders, supabase } from "@/lib/supabase";
 import { getRacePresetImage, PRESET_PORTRAITS, getClassPresetImage } from "@/utils/racePresets";
-import { validatePointBuy, hasSpellbook, getSubclassChoiceLevel, normalizeString, DND_FIGHTING_STYLES, getFixedRacialSpells, getSubraceBonusSummary } from "@/utils/dndMath";
+import { validatePointBuy, hasSpellbook, getSubclassChoiceLevel, normalizeString, DND_FIGHTING_STYLES, DND_FEATS, getFixedRacialSpells, getSubraceBonusSummary, spellMatchesClass, getRacialSkillRules, calculateBonusHpPerLevel } from "@/utils/dndMath";
 import { normalizeCharacterPayload } from "@/lib/rules/characterBuilder";
 import { getRaceLore, getRacePresentation, RACE_DETAILS_ENRICHMENT } from "@/data/lore/races";
 import { getClassLore, getClassPresentation } from "@/data/lore/classes";
@@ -18,13 +18,13 @@ import { getClassLore, getClassPresentation } from "@/data/lore/classes";
 import classesData from "@/data/classes_pt.json";
 import spellsData from "@/data/spells_pt.json";
 import dndExpansion from "@/data/dnd_expansion.json";
-import { getMordenkainenSubraces } from "@/data/mordenkainen";
+import { getMordenkainenSubraces, mergeRaceAndLineageTraits } from "@/data/mordenkainen";
 import { BACKGROUNDS, Background } from "@/data/backgrounds";
 import { getBackgroundEquipIcon } from "@/components/EquipmentIcons";
 import NextImage from "next/image";
 import { getFeatureDetail, RacialFeatureDetail, hasUsefulFeatureDetails } from "@/data/racialFeatures";
 import { getClassStarterKit } from "@/lib/rules/startingEquipment";
-import { calculateArmorClass } from "@/lib/rules/combat";
+import { calculateArmorClass, calculateRaceSpeed, calculateInitiative } from "@/lib/rules/combat";
 import { CLASS_SAVING_THROWS } from "@/lib/rules/savingThrows";
 import RaceFeatureCard from "@/components/character/RaceFeatureCard";
 import RaceFeatureDetailsModal from "@/components/character/RaceFeatureDetailsModal";
@@ -125,12 +125,12 @@ export default function CharacterWizard() {
 
   const availableCantrips = isSpellcaster 
     ? spellsData.filter(s => s.level === 0 && (
-        s.classes.includes(selectedClass.name) ||
+        spellMatchesClass(s, selectedClass.name, selectedSubclass?.name) ||
         (hasRacialCantripChoice && s.classes.includes("Mago"))
       ))
     : (hasRacialCantripChoice ? spellsData.filter(s => s.level === 0 && s.classes.includes("Mago")) : []);
   const availableSpells = isSpellcaster
-    ? spellsData.filter(s => s.level === 1 && s.classes.includes(selectedClass.name))
+    ? spellsData.filter(s => s.level === 1 && spellMatchesClass(s, selectedClass.name, selectedSubclass?.name))
     : [];
 
   const wizardSteps = STEPS.filter(s => s.id !== "spells" || isSpellcaster || hasRacialCantripChoice);
@@ -173,9 +173,9 @@ export default function CharacterWizard() {
   const spellSelection = (() => {
     const className = selectedClass?.name || "";
     const cantripsByClass: Record<string, number> = {
-      Bardo: 2, "Clérigo": 3, Druida: 2, Feiticeiro: 4, Bruxo: 2, Mago: 3,
+      Bardo: 2, "Clérigo": 3, Druida: 2, Feiticeiro: 4, Bruxo: 2, Mago: 3, "Artífice": 2,
     };
-    const ability = className === "Mago" ? "INT" : ["Clérigo", "Druida"].includes(className) ? "SAB" : "CAR";
+    const ability = (className === "Mago" || className === "Artífice") ? "INT" : ["Clérigo", "Druida"].includes(className) ? "SAB" : "CAR";
     const asiSource = selectedSubrace || selectedRace;
     const fixedAbilityBonus = Number(asiSource?.bonus?.[ability] || 0);
     const flexibleBonuses = asiSource?.choice?.allowsThreeScores && flexibleAsiMode === "three-ones"
@@ -192,6 +192,7 @@ export default function CharacterWizard() {
       Feiticeiro: 2,
       Bruxo: 2,
       Mago: 6,
+      "Artífice": Math.max(1, abilityMod),
     };
     return {
       cantrips: (isSpellcaster ? (cantripsByClass[className] || 0) : 0) + (hasRacialCantripChoice ? 1 : 0),
@@ -334,9 +335,18 @@ export default function CharacterWizard() {
   const [genMethod, setGenMethod] = useState<"point_buy" | "standard_array" | "dice_rolling" | "ai_recommend">("point_buy");
   const [rolledScores, setRolledScores] = useState<number[]>([]);
   
-  // Proficiencies
+  // Proficiencies & Origin Feat
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [selectedRacialSkills, setSelectedRacialSkills] = useState<string[]>([]);
+  const [selectedOverlapSkills, setSelectedOverlapSkills] = useState<string[]>([]);
   const [selectedExpertise, setSelectedExpertise] = useState<string[]>([]);
+  const [selectedOriginFeat, setSelectedOriginFeat] = useState<string>("");
+
+  const racialSkillRules = getRacialSkillRules(selectedRace?.name, selectedSubrace?.id);
+  const fixedRacialSkills = racialSkillRules.fixedSkills;
+  const bgOverlapCount = (selectedBackground?.skills || []).filter((s: string) =>
+    fixedRacialSkills.includes(s)
+  ).length;
   
   // Spells
   const [selectedCantrips, setSelectedCantrips] = useState<string[]>([]);
@@ -580,17 +590,16 @@ export default function CharacterWizard() {
     const subList = SUBRACES[selectedRace.name] || [];
     const hasMultipleSubraces = subList.length > 1;
 
-    const getRaceSpecs = (raceName: string) => {
+    const getRaceSpecs = (raceName: string, subName?: string) => {
       const norm = normalizeString(raceName);
-      if (norm === "halfling" || norm === "gnomo") {
-        return { size: "Pequeno", speed: "7.5 metros" };
+      const speedVal = calculateRaceSpeed(`${raceName} ${subName || ""}`);
+      const speedLabel = `${String(speedVal).replace(".", ",")} metros`;
+      if (["halfling", "gnomo", "goblin", "kobold", "fada", "harengon"].includes(norm)) {
+        return { size: "Pequeno", speed: speedLabel };
       }
-      if (norm === "anao") {
-        return { size: "Médio", speed: "7.5 metros" };
-      }
-      return { size: "Médio", speed: "9 metros" };
+      return { size: "Médio", speed: speedLabel };
     };
-    const specs = getRaceSpecs(selectedRace.name);
+    const specs = getRaceSpecs(selectedRace.name, selectedSubrace?.name);
 
     // Get current attribute bonuses
     let attributeBonusText = "";
@@ -872,6 +881,48 @@ export default function CharacterWizard() {
                     })}
                   </div>
                   {renderFlexibleBonusSelectionBox()}
+                </div>
+              )}
+
+              {/* Para linhagens de sub-raça única (ex: Golias, Orc, Tabaxi, Centauro, etc.), exibe a distribuição flexível diretamente */}
+              {!hasMultipleSubraces && renderFlexibleBonusSelectionBox()}
+
+              {/* Talento de Nível 1 do Humano Variante */}
+              {racialSkillRules.grantsOriginFeat && (
+                <div className="p-4 bg-[#1a1025]/60 border border-amber-500/30 rounded-xl space-y-3 text-left mt-3">
+                  <div className="flex items-center justify-between gap-2 border-b border-amber-500/20 pb-2">
+                    <div>
+                      <p className="font-heading text-xs font-bold text-amber-300 uppercase">Talento de Humano Variante (Nível 1)</p>
+                      <p className="text-[10px] text-[#8a8a93]">Escolha 1 talento oficial concedido pela sua linhagem no 1º nível.</p>
+                    </div>
+                    <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                      selectedOriginFeat
+                        ? "bg-amber-950/60 border-amber-400/40 text-amber-200"
+                        : "bg-amber-500/10 border-amber-500/30 text-amber-300"
+                    }`}>
+                      {selectedOriginFeat ? "1 de 1 escolhido" : "0 de 1 escolhido"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-56 overflow-y-auto custom-scrollbar pr-1">
+                    {DND_FEATS.map((feat) => {
+                      const active = selectedOriginFeat === feat.name;
+                      return (
+                        <button
+                          key={feat.name}
+                          type="button"
+                          onClick={() => setSelectedOriginFeat(feat.name)}
+                          className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                            active
+                              ? "bg-amber-950/40 border-amber-400 text-white"
+                              : "bg-black/30 border-white/10 text-gray-300 hover:border-amber-500/40"
+                          }`}
+                        >
+                          <span className={`block text-[11px] font-bold ${active ? "text-amber-300" : "text-white"}`}>{feat.name}</span>
+                          <span className="block text-[9px] text-gray-400 line-clamp-2 mt-0.5">{feat.desc}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
@@ -1339,7 +1390,10 @@ export default function CharacterWizard() {
       const choiceSpec = getActiveChoiceSpec();
       const requiredChoices = getActiveChoiceBonuses().length;
       if (choiceSpec && flexibleAttributeSelections.length !== requiredChoices) {
-        return `Escolha ${requiredChoices} atributo(s) à escolha em 'Suas Escolhas' para avançar (${flexibleAttributeSelections.length}/${requiredChoices} escolhidos).`;
+        return `Escolha ${requiredChoices} atributo(s) à escolha em 'Mecânicas e Regras' (${flexibleAttributeSelections.length}/${requiredChoices} escolhidos).`;
+      }
+      if (racialSkillRules.grantsOriginFeat && !selectedOriginFeat) {
+        return "Escolha 1 Talento de Nível 1 do Humano Variante na aba 'Mecânicas e Regras'.";
       }
     }
     if (currentStepId === "class") {
@@ -1347,10 +1401,10 @@ export default function CharacterWizard() {
         return "Escolha o caminho do seu herói.";
       }
       if (selectedClass.name === "Guerreiro" && !selectedFightingStyle) {
-        return "Selecione um Estilo de Combate disponível para o Guerreiro no Nível 1.";
+        return "Selecione um Estilo de Combate disponível para o Guerreiro na aba 'Mecânicas e Regras'.";
       }
       if (getSubclassChoiceLevel(selectedClass.name) === 1 && !selectedSubclass) {
-        return `Selecione a especialização de ${selectedClass.name} disponível no Nível 1.`;
+        return `Selecione a especialização de ${selectedClass.name} disponível no Nível 1 na aba 'Mecânicas e Regras'.`;
       }
     }
     if (currentStepId === "background" && !selectedBackground) {
@@ -1377,7 +1431,13 @@ export default function CharacterWizard() {
     if (currentStepId === "skills") {
       const remainingSkills = selectedClass ? (selectedClass.skillsCount - selectedSkills.length) : 0;
       if (remainingSkills !== 0) {
-        return `Escolha mais ${Math.abs(remainingSkills)} perícia(s) para avançar.`;
+        return `Escolha mais ${Math.abs(remainingSkills)} perícia(s) de classe para avançar.`;
+      }
+      if (racialSkillRules.choiceCount > 0 && selectedRacialSkills.length !== racialSkillRules.choiceCount) {
+        return `Escolha ${racialSkillRules.choiceCount} perícia(s) racial(is) extra(s) (${selectedRacialSkills.length}/${racialSkillRules.choiceCount}).`;
+      }
+      if (bgOverlapCount > 0 && selectedOverlapSkills.length !== bgOverlapCount) {
+        return `Escolha ${bgOverlapCount} perícia(s) substituta(s) pela sobreposição entre Raça e Antecedente (${selectedOverlapSkills.length}/${bgOverlapCount}).`;
       }
       if (selectedClass?.name === "Ladino" && selectedExpertise.length !== 2) {
         return `Escolha 2 especializações do Ladino (${selectedExpertise.length}/2 escolhidas).`;
@@ -1403,6 +1463,24 @@ export default function CharacterWizard() {
 
   const validationMsg = getStepValidationMessage();
   const isNextDisabled = !!validationMsg;
+
+  const tryAdvanceTo = (targetStepId: string): boolean => {
+    const currentStepId = wizardSteps[step]?.id;
+    const msg = getStepValidationMessage();
+    if (msg) {
+      if (currentStepId === "race" && activeRaceTab !== "mechanics") {
+        setActiveRaceTab("mechanics");
+      }
+      if (currentStepId === "class" && activeClassTab !== "mechanics") {
+        setActiveClassTab("mechanics");
+      }
+      setError(msg);
+      return false;
+    }
+    setError("");
+    setStep(getStepIndex(targetStepId));
+    return true;
+  };
 
   const renderNavigationFooter = (position: 'desktop' | 'mobile') => {
     const isMobile = position === 'mobile';
@@ -1478,6 +1556,9 @@ export default function CharacterWizard() {
     }
     setFlexibleAttributeSelections([]);
     setFlexibleAsiMode("two-one");
+    setSelectedRacialSkills([]);
+    setSelectedOverlapSkills([]);
+    setSelectedOriginFeat("");
     setActiveRaceTab("lore");
   }, [selectedRace]);
 
@@ -1485,7 +1566,15 @@ export default function CharacterWizard() {
   useEffect(() => {
     setFlexibleAttributeSelections([]);
     setFlexibleAsiMode("two-one");
+    setSelectedRacialSkills([]);
+    setSelectedOverlapSkills([]);
+    setSelectedOriginFeat("");
   }, [selectedSubrace?.id]);
+
+  // Reset overlap replacement skills when background changes
+  useEffect(() => {
+    setSelectedOverlapSkills([]);
+  }, [selectedBackground?.id]);
 
   // Reset the subclass when the class changes. Level-1 subclasses are selected
   // explicitly in the class step; later subclasses are selected on level-up.
@@ -1719,66 +1808,46 @@ export default function CharacterWizard() {
         CAR: getFinalStat("CAR")
       };
 
-      // Traços raciais não podem ficar somente na tela de criação. Em especial,
-      // os idiomas precisam acompanhar a ficha depois que o personagem é salvo.
+      // Traços raciais sem duplicações nem contradições entre 2014 e Multiverso
       const baseRaceTraits = RACE_DETAILS_ENRICHMENT[selectedRace?.name]?.traits || [];
-      const subraceTraits = selectedSubrace?.traits || [];
-      const rTraits = [...baseRaceTraits, ...subraceTraits].filter((trait: any, index: number, all: any[]) => {
-        const traitName = typeof trait === "string" ? trait : trait?.name;
-        return all.findIndex(candidate => (typeof candidate === "string" ? candidate : candidate?.name) === traitName) === index;
+      const subraceTraitNames: string[] = (selectedSubrace?.traits || []).map((t: any) => typeof t === "string" ? t : t?.name).filter(Boolean);
+      const baseTraitNames: string[] = baseRaceTraits.map((t: any) => typeof t === "string" ? t : t?.name).filter(Boolean);
+      const mergedTraitNames = mergeRaceAndLineageTraits(baseTraitNames, subraceTraitNames, selectedSubrace?.id);
+      const rTraits = mergedTraitNames.map((tName) => {
+        const foundBase = baseRaceTraits.find((bt: any) => bt?.name === tName);
+        if (foundBase) return foundBase;
+        const detail = getFeatureDetail(tName, "Habilidade racial.");
+        return { name: tName, desc: detail?.shortDescription || detail?.fullDescription || "" };
       });
-      const racialLanguages = rTraits
+
+      const racialLanguages = [...baseRaceTraits, ...(selectedSubrace?.traits || [])]
         .filter((trait: any) => (typeof trait === "string" ? trait : trait?.name || "").toLowerCase().includes("idioma"))
         .map((trait: any) => typeof trait === "string" ? trait : trait.desc)
         .filter(Boolean);
-      const racialSkillProficiencies = ALL_SKILLS
-        .filter(skill => rTraits.some((trait: any) => {
-          const traitText = typeof trait === "string"
-            ? trait
-            : `${trait?.name || ""} ${trait?.desc || ""}`;
-          const normalizedTrait = normalizeString(traitText);
-          return normalizedTrait.includes("profici") && normalizedTrait.includes(normalizeString(skill.name));
-        }))
-        .map(skill => skill.name);
       const trainedSkills = Array.from(new Set([
         ...selectedBackground.skills,
+        ...fixedRacialSkills,
+        ...selectedRacialSkills,
+        ...selectedOverlapSkills,
         ...selectedSkills,
-        ...racialSkillProficiencies,
       ]));
       const classSavingThrows = CLASS_SAVING_THROWS[selectedClass?.name || "Guerreiro"] || [];
-      const characterLanguages = Array.from(new Set([...(selectedBackground.languages || []), ...racialLanguages]));
+      const characterLanguages = Array.from(new Set(["Comum", ...(selectedBackground.languages || []), ...racialLanguages]));
+      const originFeatsList = racialSkillRules.grantsOriginFeat && selectedOriginFeat ? [selectedOriginFeat] : [];
 
       const conScoreVal = finalStatsObj.CON;
       const conModVal = Math.floor((conScoreVal - 10) / 2);
-      const desScoreVal = finalStatsObj.DES;
-      const desModVal = Math.floor((desScoreVal - 10) / 2);
-      const sabScoreVal = finalStatsObj.SAB;
-      const sabModVal = Math.floor((sabScoreVal - 10) / 2);
 
-      // HP
+      // HP (Dado de Vida máximo no nível 1 + CON + Anão da Colina + Linhagem Dracônica + Robusto)
       const hitDieNumber = selectedClass ? parseInt(selectedClass.hitDie.replace("d", "")) : 8;
-      let hpTotal = hitDieNumber + conModVal;
-      if (selectedSubrace?.id === "anao_colina") {
-        hpTotal += 1;
-      }
-
-      // CA
-      let caTotal = 10 + desModVal;
-      if (selectedClass?.name === "Bárbaro") {
-        caTotal = 10 + desModVal + conModVal;
-      } else if (selectedClass?.name === "Monge") {
-        caTotal = 10 + desModVal + sabModVal;
-      }
-      if (selectedRace?.name === "Tortle") {
-        caTotal = 17;
-      } else if (selectedRace?.name === "Loxodon") {
-        caTotal = Math.max(caTotal, 12 + conModVal);
-      } else if (selectedRace?.name === "Thri-kreen") {
-        caTotal = Math.max(caTotal, 13 + desModVal);
-      }
-      if (selectedRace?.name === "Warforged" || selectedSubrace?.id === "warforged_padrao") {
-        caTotal += 1;
-      }
+      const bonusHpLvl1 = calculateBonusHpPerLevel({
+        race: `${selectedRace.name} (${selectedSubrace?.name || "Padrão"})`,
+        subrace: selectedSubrace?.name || "",
+        char_class: selectedClass?.name || "Guerreiro",
+        subclass: selectedSubclass?.name || "",
+        feats: originFeatsList,
+      });
+      const hpTotal = Math.max(1, hitDieNumber + conModVal + bonusHpLvl1);
 
       const characterData: any = {
         user_id: userId,
@@ -1790,8 +1859,10 @@ export default function CharacterWizard() {
         max_hp: hpTotal,
         current_hp: hpTotal,
         armor_class: 10, // Temporário, calculado logo abaixo
+        feats: originFeatsList,
         stats: {
           ...finalStatsObj,
+          feats: originFeatsList,
           fightingStyle: selectedClass?.name === "Guerreiro" ? selectedFightingStyle : "",
           racialChoices: flexibleAttributeSelections,
           raceName: selectedRace.name,
@@ -1891,7 +1962,7 @@ export default function CharacterWizard() {
     let target = { FOR: 8, DES: 8, CON: 8, INT: 8, SAB: 8, CAR: 8 };
     if (name === "Guerreiro" || name === "Paladino" || name === "Bárbaro") {
       target = { FOR: 15, CON: 14, DES: 14, INT: 10, SAB: 10, CAR: 8 };
-    } else if (name === "Mago" || name === "Feiticeiro" || name === "Bruxo" || name === "Bardo") {
+    } else if (name === "Mago" || name === "Artífice" || name === "Feiticeiro" || name === "Bruxo" || name === "Bardo") {
       const isCharisma = ["Feiticeiro", "Bruxo", "Bardo"].includes(name);
       target = {
         FOR: 8,
@@ -1916,9 +1987,28 @@ export default function CharacterWizard() {
     const pool = selectedClass.skillsPool || [];
     const count = selectedClass.skillsCount || 2;
     const bgSkills = selectedBackground.skills || [];
-    const available = pool.filter((s: string) => !bgSkills.includes(s));
-    const selected = available.slice(0, count);
-    setSelectedSkills(selected);
+    const locked = new Set([...bgSkills, ...fixedRacialSkills]);
+    const pickedClass = pool.filter((s: string) => !locked.has(s)).slice(0, count);
+    setSelectedSkills(pickedClass);
+    pickedClass.forEach((s: string) => locked.add(s));
+
+    if (racialSkillRules.choiceCount > 0) {
+      const pickedRacial = racialSkillRules.choicePool
+        .filter((s) => !locked.has(s))
+        .slice(0, racialSkillRules.choiceCount);
+      setSelectedRacialSkills(pickedRacial);
+      pickedRacial.forEach((s) => locked.add(s));
+    }
+    if (bgOverlapCount > 0) {
+      const pickedOverlap = ALL_SKILLS.map((s) => s.name)
+        .filter((s) => !locked.has(s))
+        .slice(0, bgOverlapCount);
+      setSelectedOverlapSkills(pickedOverlap);
+    }
+    if (selectedClass.name === "Ladino") {
+      const allTrained = Array.from(locked);
+      setSelectedExpertise(allTrained.slice(0, 2));
+    }
   };
 
   const autoSelectSpells = () => {
@@ -2100,8 +2190,11 @@ export default function CharacterWizard() {
                     <span className="text-xs text-[#e8dfc0] font-bold truncate block">
                       {selectedRace.name}{selectedSubrace?.name ? ` · ${selectedSubrace.name}` : ""}
                     </span>
+                    {validationMsg && (
+                      <span className="text-[10px] text-amber-400 font-medium block mt-0.5">{validationMsg}</span>
+                    )}
                   </div>
-                  <Button onClick={() => setStep(getStepIndex("class"))} className="btn-gold text-xs px-6 py-5 rounded-xl font-bold flex items-center gap-1.5">
+                  <Button onClick={() => tryAdvanceTo("class")} className="btn-gold text-xs px-6 py-5 rounded-xl font-bold flex items-center gap-1.5">
                     Prosseguir para Classe <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
@@ -2153,13 +2246,18 @@ export default function CharacterWizard() {
                 </div>
 
                 {/* Sticky Action Footer */}
-                <div className="p-4 bg-black/60 border-t border-white/5 flex justify-between items-center shrink-0">
+                <div className="p-4 bg-black/60 border-t border-white/5 flex justify-between items-center gap-4 shrink-0">
                   <button onClick={() => setStep(getStepIndex("race"))} className="text-xs text-[#8a8a93] hover:text-white transition-colors">
                     Voltar
                   </button>
-                  <Button onClick={() => setStep(getStepIndex("background"))} className="btn-gold text-xs px-6 py-5 rounded-xl font-bold flex items-center gap-1.5">
-                    Escolher Antecedente <ChevronRight className="w-4 h-4" />
-                  </Button>
+                  <div className="flex flex-col items-end gap-1">
+                    {validationMsg && (
+                      <span className="text-[10px] text-amber-400 font-medium text-right">{validationMsg}</span>
+                    )}
+                    <Button onClick={() => tryAdvanceTo("background")} className="btn-gold text-xs px-6 py-5 rounded-xl font-bold flex items-center gap-1.5">
+                      Escolher Antecedente <ChevronRight className="w-4 h-4" />
+                    </Button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2234,32 +2332,34 @@ export default function CharacterWizard() {
           const carScoreVal = getFinalStat("CAR");
           const carModVal = Math.floor((carScoreVal - 10) / 2);
 
-          // HP
-          const hitDieNumber = selectedClass ? parseInt(selectedClass.hitDie.replace("d", "")) : 8;
-          let hpTotal = hitDieNumber + conModVal;
-          if (selectedSubrace?.id === "anao_colina") {
-            hpTotal += 1;
-          }
-
-          // CA (Armor Class) - Calculado seguindo as mesmas regras e inventário dinâmicos
+          // CA & HP (Calculados seguindo as mesmas regras oficiais do motor)
           const finalStatsObj = {
             FOR: forScoreVal,
             DES: desScoreVal,
             CON: conScoreVal,
             INT: intScoreVal,
             SAB: sabScoreVal,
-            CAR: carScoreVal
+            CAR: carScoreVal,
+            fightingStyle: selectedClass?.name === "Guerreiro" ? selectedFightingStyle : "",
           };
           const dummyCharacter = {
             race: `${selectedRace.name} (${selectedSubrace?.name || "Padrão"})`,
+            subrace: selectedSubrace?.name || "",
             char_class: selectedClass?.name || "Guerreiro",
-            stats: finalStatsObj
+            subclass: selectedSubclass?.name || "",
+            fighting_style: selectedClass?.name === "Guerreiro" ? selectedFightingStyle : "",
+            feats: racialSkillRules.grantsOriginFeat && selectedOriginFeat ? [selectedOriginFeat] : [],
+            level: 1,
+            stats: finalStatsObj,
           };
+          const hitDieNumber = selectedClass ? parseInt(selectedClass.hitDie.replace("d", "")) : 8;
+          const hpTotal = Math.max(1, hitDieNumber + conModVal + calculateBonusHpPerLevel(dummyCharacter));
           const dummyInventory = [
             ...selectedBackground.equipment.map((item: string) => ({ name: item, type: "Equipamento/Antecedente" })),
             ...getClassStarterKit(selectedClass?.name || "Guerreiro")
           ];
           const caTotal = calculateArmorClass(dummyCharacter, dummyInventory);
+          const initTotal = calculateInitiative(dummyCharacter);
 
           let caExplanation = "Cálculo Dinâmico (Kit Inicial)";
           if (selectedRace?.name === "Tortle") {
@@ -2268,6 +2368,8 @@ export default function CharacterWizard() {
             caExplanation = "Armadura Natural Loxodon (12 + CON)";
           } else if (selectedRace?.name === "Thri-kreen") {
             caExplanation = "Carapaça Camaleônica Thri-kreen (13 + DES)";
+          } else if (selectedClass?.name === "Feiticeiro" && normalizeString(selectedSubclass?.name).includes("dracon")) {
+            caExplanation = "Resiliência Dracônica: 13 + DES";
           } else if (selectedClass?.name === "Bárbaro") {
             caExplanation = "Defesa Sem Armadura: 10 + DES + CON";
           } else if (selectedClass?.name === "Monge") {
@@ -2289,8 +2391,9 @@ export default function CharacterWizard() {
           const spellAttackBonus = 2 + spellcastingMod;
 
           // Melee & Ranged Attack
+          const hasArcheryStyle = selectedClass?.name === "Guerreiro" && normalizeString(selectedFightingStyle).includes("arquearia");
           const meleeAttackBonus = 2 + forModVal;
-          const rangedAttackBonus = 2 + desModVal;
+          const rangedAttackBonus = 2 + desModVal + (hasArcheryStyle ? 2 : 0);
 
           return (
             <div className="space-y-6 animate-slide-up">
@@ -2523,10 +2626,10 @@ export default function CharacterWizard() {
                       <div className="flex justify-between items-center pt-2 border-t border-white/5 text-left">
                         <div>
                           <span className="text-[11px] text-[#8a8a93] block">Iniciativa</span>
-                          <span className="text-[8px] text-zinc-500 font-serif">Bônus de Destreza</span>
+                          <span className="text-[8px] text-zinc-500 font-serif">DES + Talentos/Linhagem</span>
                         </div>
                         <span className="font-heading font-black text-base text-yellow-500">
-                          {desModVal >= 0 ? `+${desModVal}` : desModVal}
+                          {initTotal >= 0 ? `+${initTotal}` : initTotal}
                         </span>
                       </div>
 
@@ -2580,14 +2683,7 @@ export default function CharacterWizard() {
 
                     <div className="flex justify-between items-center pt-2">
                       <button onClick={() => setStep(getStepIndex("background"))} className="text-xs text-[#8a8a93] hover:text-white transition-colors">Voltar</button>
-                      <Button onClick={() => {
-                        if (genMethod === "point_buy" && !validatePointBuy(baseStats)) {
-          setError("Todos os atributos base devem ficar entre 8 e 15 e gastar exatamente 27 pontos no Point Buy.");
-                          return;
-                        }
-                        setError("");
-                        setStep(getStepIndex("skills"));
-                      }} className="btn-gold text-xs px-6 py-4 font-bold rounded-xl flex items-center gap-1.5">
+                      <Button onClick={() => tryAdvanceTo("skills")} className="btn-gold text-xs px-6 py-4 font-bold rounded-xl flex items-center gap-1.5">
                         Definir Perícias <ChevronRight className="w-4 h-4" />
                       </Button>
                     </div>
@@ -2628,13 +2724,15 @@ export default function CharacterWizard() {
                   {selectedClass?.skillsPool.map((skillName: string) => {
                     const isSelected = selectedSkills.includes(skillName);
                     const isFromBg = selectedBackground.skills.includes(skillName);
+                    const isFromFixedRace = fixedRacialSkills.includes(skillName);
+                    const isLockedByOther = isFromBg || isFromFixedRace || selectedRacialSkills.includes(skillName) || selectedOverlapSkills.includes(skillName);
                     const skillInfo = ALL_SKILLS.find(s => s.name === skillName);
                     
                     return (
                       <div
                         key={skillName}
                         onClick={() => {
-                          if (isFromBg) return;
+                          if (isLockedByOther) return;
                           if (isSelected) {
                             setSelectedSkills(prev => prev.filter(s => s !== skillName));
                             setSelectedExpertise(prev => prev.filter(s => s !== skillName));
@@ -2643,7 +2741,7 @@ export default function CharacterWizard() {
                           }
                         }}
                         className={`p-3 rounded-xl border text-left flex justify-between items-center ${
-                          isFromBg 
+                          isLockedByOther 
                             ? "bg-zinc-900/40 border-zinc-800 opacity-60 cursor-not-allowed" 
                             : isSelected
                               ? "bg-[#18182b] border-[#c9a84c] cursor-pointer"
@@ -2656,6 +2754,10 @@ export default function CharacterWizard() {
                         </div>
                         {isFromBg ? (
                           <span className="text-[9px] bg-primary/20 border border-primary/30 text-primary px-1.5 py-0.5 rounded">Antecedente</span>
+                        ) : isFromFixedRace || selectedRacialSkills.includes(skillName) ? (
+                          <span className="text-[9px] bg-purple-500/20 border border-purple-500/30 text-purple-300 px-1.5 py-0.5 rounded">Raça</span>
+                        ) : selectedOverlapSkills.includes(skillName) ? (
+                          <span className="text-[9px] bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 px-1.5 py-0.5 rounded">Substituta</span>
                         ) : isSelected ? (
                           <Check className="w-4 h-4 text-primary font-black" />
                         ) : null}
@@ -2663,6 +2765,103 @@ export default function CharacterWizard() {
                     );
                   })}
                 </div>
+
+                {racialSkillRules.choiceCount > 0 && (
+                  <div className="mt-6 border-t border-white/10 pt-5 text-left">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-heading font-bold uppercase text-purple-300">
+                          Perícias Raciais ({selectedRace.name})
+                        </p>
+                        <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">
+                          Sua linhagem concede {racialSkillRules.choiceCount} perícia(s) adicional(is) à escolha.
+                        </p>
+                      </div>
+                      <span className="rounded-full border border-purple-500/30 bg-purple-500/10 px-2.5 py-1 text-[9px] font-bold text-purple-300">
+                        {selectedRacialSkills.length}/{racialSkillRules.choiceCount}
+                      </span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {racialSkillRules.choicePool.map((skillName) => {
+                        const locked = selectedBackground.skills.includes(skillName) || fixedRacialSkills.includes(skillName) || selectedSkills.includes(skillName) || selectedOverlapSkills.includes(skillName);
+                        const selected = selectedRacialSkills.includes(skillName);
+                        return (
+                          <button
+                            key={skillName}
+                            type="button"
+                            disabled={locked}
+                            onClick={() => {
+                              setSelectedRacialSkills((prev) => {
+                                if (prev.includes(skillName)) return prev.filter((s) => s !== skillName);
+                                if (prev.length >= racialSkillRules.choiceCount) {
+                                  if (racialSkillRules.choiceCount === 1) return [skillName];
+                                  return [...prev.slice(1), skillName];
+                                }
+                                return [...prev, skillName];
+                              });
+                            }}
+                            className={`min-h-10 rounded-lg border px-2 text-[10px] font-bold transition-colors ${
+                              locked
+                                ? "border-zinc-800 bg-zinc-900/40 text-zinc-600 cursor-not-allowed"
+                                : selected
+                                  ? "border-purple-400 bg-purple-900/40 text-purple-200"
+                                  : "border-white/10 bg-black/20 text-zinc-400 hover:border-purple-500/40 hover:text-white"
+                            }`}
+                          >
+                            {skillName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {bgOverlapCount > 0 && (
+                  <div className="mt-6 border-t border-white/10 pt-5 text-left">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-heading font-bold uppercase text-emerald-400">
+                          Substituição de Sobreposição (Livro do Jogador)
+                        </p>
+                        <p className="mt-1 text-[10px] leading-relaxed text-zinc-400">
+                          Sua raça e antecedente concedem a mesma perícia. Escolha {bgOverlapCount} perícia(s) livre(s) substituta(s).
+                        </p>
+                      </div>
+                      <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[9px] font-bold text-emerald-300">
+                        {selectedOverlapSkills.length}/{bgOverlapCount}
+                      </span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {ALL_SKILLS.map((s) => s.name).map((skillName) => {
+                        const locked = selectedBackground.skills.includes(skillName) || fixedRacialSkills.includes(skillName) || selectedSkills.includes(skillName) || selectedRacialSkills.includes(skillName);
+                        const selected = selectedOverlapSkills.includes(skillName);
+                        return (
+                          <button
+                            key={skillName}
+                            type="button"
+                            disabled={locked}
+                            onClick={() => {
+                              setSelectedOverlapSkills((prev) => {
+                                if (prev.includes(skillName)) return prev.filter((s) => s !== skillName);
+                                if (prev.length >= bgOverlapCount) return [...prev.slice(1), skillName];
+                                return [...prev, skillName];
+                              });
+                            }}
+                            className={`min-h-10 rounded-lg border px-2 text-[10px] font-bold transition-colors ${
+                              locked
+                                ? "border-zinc-800 bg-zinc-900/40 text-zinc-600 cursor-not-allowed"
+                                : selected
+                                  ? "border-emerald-400 bg-emerald-900/40 text-emerald-200"
+                                  : "border-white/10 bg-black/20 text-zinc-400 hover:border-emerald-500/40 hover:text-white"
+                            }`}
+                          >
+                            {skillName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {selectedClass?.name === "Ladino" && (
                   <div className="mt-6 border-t border-white/10 pt-5">
@@ -2678,7 +2877,7 @@ export default function CharacterWizard() {
                       </span>
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                      {Array.from(new Set([...selectedBackground.skills, ...selectedSkills])).map(skillName => {
+                      {Array.from(new Set([...selectedBackground.skills, ...fixedRacialSkills, ...selectedRacialSkills, ...selectedOverlapSkills, ...selectedSkills])).map(skillName => {
                         const selected = selectedExpertise.includes(skillName);
                         return (
                           <button
@@ -2712,19 +2911,35 @@ export default function CharacterWizard() {
                   <p className="text-[10px] font-heading font-bold text-primary/80 uppercase tracking-widest">Grimório de Perícias</p>
                   <div className="flex flex-col gap-2">
                     {selectedBackground.skills.map((s: string) => (
-                      <div key={s} className="flex justify-between items-center text-xs p-1">
+                      <div key={`bg-${s}`} className="flex justify-between items-center text-xs p-1">
                         <span className="text-[#8a8a93] font-bold flex items-center gap-1.5"><Shield className="w-3 h-3" /> {s}</span>
                         <span className="text-[9px] text-[#8a8a93] uppercase">Antecedente</span>
                       </div>
                     ))}
+                    {[...fixedRacialSkills, ...selectedRacialSkills].map((s: string) => (
+                      <div key={`race-${s}`} className="flex justify-between items-center text-xs p-1 border-t border-white/5 pt-2">
+                        <span className="text-purple-300 font-bold flex items-center gap-1.5"><Star className="w-3 h-3" /> {s}</span>
+                        <span className="text-[9px] text-purple-300 uppercase">Raça</span>
+                      </div>
+                    ))}
+                    {selectedOverlapSkills.map((s: string) => (
+                      <div key={`ov-${s}`} className="flex justify-between items-center text-xs p-1 border-t border-white/5 pt-2">
+                        <span className="text-emerald-300 font-bold flex items-center gap-1.5"><Check className="w-3 h-3" /> {s}</span>
+                        <span className="text-[9px] text-emerald-300 uppercase">Substituta</span>
+                      </div>
+                    ))}
                     {selectedSkills.map(s => (
-                      <div key={s} className="flex justify-between items-center text-xs p-1 border-t border-white/5 pt-2">
+                      <div key={`cls-${s}`} className="flex justify-between items-center text-xs p-1 border-t border-white/5 pt-2">
                         <span className="text-white font-bold flex items-center gap-1.5"><Swords className="w-3 h-3" /> {s}</span>
-                        <span className="text-[9px] text-primary uppercase font-bold">Treinado</span>
+                        <span className="text-[9px] text-primary uppercase font-bold">Classe</span>
                       </div>
                     ))}
                   </div>
                 </div>
+
+                {validationMsg && (
+                  <p className="text-[10px] text-amber-400 font-medium pt-3">{validationMsg}</p>
+                )}
 
                 <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-t border-white/5 pt-4">
                   <button
@@ -2737,10 +2952,10 @@ export default function CharacterWizard() {
                   </button>
                   <Button
                     type="button"
-                    onClick={() => setStep(getStepIndex(isSpellcaster ? "spells" : "identity"))}
+                    onClick={() => tryAdvanceTo((isSpellcaster || hasRacialCantripChoice) ? "spells" : "identity")}
                     className="btn-gold min-h-11 min-w-0 whitespace-normal px-3 py-2 text-center text-[10px] font-black leading-tight sm:text-xs"
                   >
-                    {isSpellcaster ? "Definir Magias" : "Avançar para Identidade"}
+                    {(isSpellcaster || hasRacialCantripChoice) ? "Definir Magias" : "Avançar para Identidade"}
                     <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                   </Button>
                 </div>
@@ -2867,11 +3082,16 @@ export default function CharacterWizard() {
             )}
 
             {(isSpellcaster || hasRacialCantripChoice) && (
-              <div className="flex justify-between items-center pt-4 border-t border-white/5 bg-[#0f0f18]/80 border border-primary/20 rounded-2xl p-6">
+              <div className="flex justify-between items-center gap-4 pt-4 border-t border-white/5 bg-[#0f0f18]/80 border border-primary/20 rounded-2xl p-6">
                 <button onClick={() => setStep(getStepIndex("skills"))} className="text-xs text-[#8a8a93] hover:text-white transition-colors">Voltar</button>
-                <Button onClick={() => setStep(getStepIndex("identity"))} className="btn-gold text-xs">
-                  Batizar Herói
-                </Button>
+                <div className="flex flex-col items-end gap-1">
+                  {validationMsg && (
+                    <span className="text-[10px] text-amber-400 font-medium">{validationMsg}</span>
+                  )}
+                  <Button onClick={() => tryAdvanceTo("identity")} className="btn-gold text-xs">
+                    Batizar Herói
+                  </Button>
+                </div>
               </div>
             )}
           </div>
@@ -3052,7 +3272,7 @@ export default function CharacterWizard() {
               <div className="p-6 border-b border-white/5 space-y-2">
                 <p className="text-[9px] text-[#8a8a93] uppercase font-bold tracking-widest">Perícias Treinadas</p>
                 <div className="flex flex-wrap gap-2">
-                  {[...selectedBackground.skills, ...selectedSkills].map((s, idx) => (
+                  {Array.from(new Set([...selectedBackground.skills, ...fixedRacialSkills, ...selectedRacialSkills, ...selectedOverlapSkills, ...selectedSkills])).map((s, idx) => (
                     <span key={idx} className="bg-zinc-900 border border-zinc-800 text-[10px] text-white px-2.5 py-1 rounded-lg">
                       <Shield className="inline-block w-3 h-3 mr-1" /> {s}
                     </span>
@@ -3153,10 +3373,11 @@ export default function CharacterWizard() {
               <Button
                 type="button"
                 onClick={() => {
-                  if (activeMobileDetail === "race") setStep(getStepIndex("class"));
-                  if (activeMobileDetail === "class") setStep(getStepIndex("background"));
-                  if (activeMobileDetail === "background") setStep(getStepIndex("stats"));
-                  setActiveMobileDetail(null);
+                  let advanced = false;
+                  if (activeMobileDetail === "race") advanced = tryAdvanceTo("class");
+                  if (activeMobileDetail === "class") advanced = tryAdvanceTo("background");
+                  if (activeMobileDetail === "background") advanced = tryAdvanceTo("stats");
+                  if (advanced) setActiveMobileDetail(null);
                 }}
                 className="btn-gold h-11 flex-1 text-xs font-black flex items-center justify-center gap-1.5"
               >

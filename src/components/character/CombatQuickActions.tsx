@@ -2,7 +2,8 @@
 
 import React, { useState } from "react";
 import { Heart, Shield, Zap } from "lucide-react";
-import { getSpellcastingAbility, CLASS_SAVING_THROWS } from "@/utils/dndMath";
+import { getSpellcastingAbility } from "@/utils/dndMath";
+import { calculateSavingThrowBonus } from "@/lib/rules/savingThrows";
 
 interface CombatQuickActionsProps {
   character: any;
@@ -58,6 +59,7 @@ export default function CombatQuickActions({
   const fighterLevel = character?.level || 1;
   const maxActionSurges = fighterLevel >= 17 ? 2 : fighterLevel >= 2 ? 1 : 0;
   const actionSurges = character?.stats?.actionSurgeUses ?? maxActionSurges;
+  const secondWindUsed = Boolean(character?.stats?.secondWindUsed);
 
   const handleUsePotion = async () => {
     if (!potionItem || loading) return;
@@ -113,7 +115,7 @@ export default function CombatQuickActions({
   };
 
   const handleSecondWind = async () => {
-    if (!isFighter || loading) return;
+    if (!isFighter || secondWindUsed || loading) return;
     setLoading(true);
 
     try {
@@ -123,7 +125,7 @@ export default function CombatQuickActions({
       const nextHp = Math.min(maxHp, hp + healVal);
       
       setHp(nextHp);
-      await saveCharacterChanges({ stats: { currentHp: nextHp } });
+      await saveCharacterChanges({ stats: { currentHp: nextHp, secondWindUsed: true } });
 
       setRollLog((p) => [
         {
@@ -198,10 +200,11 @@ export default function CombatQuickActions({
   };
 
   const handleRollConSave = () => {
-    const isConProf = CLASS_SAVING_THROWS[character?.char_class || character?.class_name]?.includes("CON") ? profBonus : 0;
-    roll(20, calcMod(stats.CON) + isConProf, "Salvaguarda CON", {
-      attr: calcMod(stats.CON),
-      prof: isConProf,
+    const saveDetails = calculateSavingThrowBonus(character, "CON", 0);
+    roll(20, saveDetails.total, "Salvaguarda CON", {
+      attr: saveDetails.baseMod,
+      prof: saveDetails.isProficient ? saveDetails.profBonus : 0,
+      extra: saveDetails.extraBonus,
     });
   };
 
@@ -231,11 +234,11 @@ export default function CombatQuickActions({
           {isFighter && (
             <button
               onClick={handleSecondWind}
-              disabled={loading}
-              className="h-12 w-full rounded-xl font-bold text-xs flex items-center justify-center gap-2 text-emerald-300 transition-all hover:scale-[1.02] active:scale-100 px-3 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 disabled:opacity-50"
+              disabled={loading || secondWindUsed}
+              className="h-12 w-full rounded-xl font-bold text-xs flex items-center justify-center gap-2 text-emerald-300 transition-all hover:scale-[1.02] active:scale-100 px-3 bg-emerald-500/10 border border-emerald-500/20 hover:bg-emerald-500/20 disabled:opacity-45 disabled:hover:scale-100"
             >
               <Heart className="w-4 h-4 shrink-0 text-emerald-400" />
-              <span className="truncate">Retomar Fôlego (1d10+{character?.level || 1})</span>
+              <span className="truncate">Retomar Fôlego ({secondWindUsed ? "0/1" : "1/1"} • 1d10+{character?.level || 1})</span>
             </button>
           )}
 

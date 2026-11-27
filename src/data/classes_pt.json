@@ -213,5 +213,22 @@
       "Religião"
     ],
     "desc": "Classe lendária de D&D: Mago"
+  },
+  {
+    "id": "artificer",
+    "name": "Artífice",
+    "hitDie": "d8",
+    "primaryStat": "INT",
+    "skillsCount": 2,
+    "skillsPool": [
+      "Arcanismo",
+      "História",
+      "Investigação",
+      "Medicina",
+      "Natureza",
+      "Percepção",
+      "Prestidigitação"
+    ],
+    "desc": "Classe lendária de D&D: Artífice"
   }
 ]

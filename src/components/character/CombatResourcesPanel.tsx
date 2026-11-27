@@ -147,11 +147,13 @@ export default function CombatResourcesPanel({
 
       <div className="space-y-4">
         {/* Battle Master Maneuvers & Superiority Dice */}
-        {isBattleMaster && (
+        {isBattleMaster && (() => {
+          const supDie = level >= 18 ? 12 : level >= 10 ? 10 : 8;
+          return (
           <div className="rounded-2xl p-4 border border-[#9c8033]/30 bg-black/40 space-y-4">
             <div className="flex justify-between items-center">
               <div>
-                <p className="text-sm font-bold text-primary">Dados de Superioridade</p>
+                <p className="text-sm font-bold text-primary">Dados de Superioridade (d{supDie})</p>
                 <p className="text-[10px] text-gray-500">Mestre de Batalha • Restantes: {superiorityDice} / {maxSuperiorityDice}</p>
               </div>
               <div className="flex items-center gap-1">
@@ -167,7 +169,7 @@ export default function CombatResourcesPanel({
                       i < superiorityDice ? "bg-primary text-black border-primary" : "bg-transparent text-gray-500 border-gray-600"
                     }`}
                   >
-                    d8
+                    d{supDie}
                   </button>
                 ))}
               </div>
@@ -199,12 +201,12 @@ export default function CombatResourcesPanel({
                             const newDiceVal = superiorityDice - 1;
                             setSuperiorityDice(newDiceVal);
                             saveCharacterChanges({ stats: { superiorityDice: newDiceVal } });
-                            const rollVal = Math.floor(Math.random() * 8) + 1;
-                            setRollLog(p => [{ label: `Manobra Usada: ${manName}`, result: rollVal, modifier: 0, sides: 8, total: rollVal, isCrit: false, isFail: false, breakdown: `Rolagem d8: +${rollVal} no ataque ou dano` }, ...p]);
+                            const rollVal = Math.floor(Math.random() * supDie) + 1;
+                            setRollLog(p => [{ label: `Manobra Usada: ${manName}`, result: rollVal, modifier: 0, sides: supDie, total: rollVal, isCrit: false, isFail: false, breakdown: `Rolagem d${supDie}: +${rollVal} no ataque ou dano` }, ...p]);
                           }}
                           className="px-2.5 py-1 bg-primary/10 border border-primary/20 hover:bg-primary/25 rounded text-[10px] font-bold text-primary transition-all shrink-0"
                         >
-                          Usar d8
+                          Usar d{supDie}
                         </button>
                       </div>
                     );
@@ -213,7 +215,8 @@ export default function CombatResourcesPanel({
               )}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* Rune Knight Runes */}
         {isRuneKnight && level >= 3 && (

@@ -775,7 +775,7 @@ const COMMON_RACE_TRAIT_DETAILS: Record<string, { name: string; desc: string }[]
   ],
   "satiro": [
     { name: "Tipo Feérico", desc: "Você é considerado um Feérico, além de Humanoide, para efeitos de regras." },
-    { name: "Folião", desc: "Você tem proficiência em Performance e Persuasão e pode usar instrumentos musicais como foco de conjuração." }
+    { name: "Folião", desc: "Você tem proficiência em Atuação e Persuasão e pode usar instrumentos musicais como foco de conjuração." }
   ],
   "harengon": [
     { name: "Sentidos Leporinos", desc: "Você tem proficiência em Percepção." }
@@ -845,13 +845,13 @@ for (const [race, traits] of Object.entries(COMMON_RACE_TRAIT_DETAILS)) {
   }
 }
 
-// O humano padrÃ£o e o humano variante definem os prÃ³prios benefÃ­cios na
-// linhagem selecionada. Eles nÃ£o devem receber um pacote comum na ficha.
+// O humano padrão e o humano variante definem os próprios benefícios na
+// linhagem selecionada. Eles não devem receber um pacote comum na ficha.
 RACES_TRAITS.humano = [];
 
-// O catÃ¡logo mantÃm as versÃµes clÃ¡ssicas para goblin, kobold, bugbear e
-// hobgoblin; por isso nÃ£o misturamos os traÃ§os alternativos de Multiverso
-// com as caracterÃ­sticas dessas linhagens.
+// O catálogo mantém as versões clássicas para goblin, kobold, bugbear e
+// hobgoblin; por isso não misturamos os traços alternativos de Multiverso
+// com as características dessas linhagens.
 for (const race of ["goblin", "bugbear", "hobgoblin"]) {
   RACES_TRAITS[race] = RACES_TRAITS[race].filter(
     trait => normalizeString(trait.name) !== "ancestralidade feerica"
@@ -861,16 +861,18 @@ RACES_TRAITS.kobold = RACES_TRAITS.kobold.filter(
   trait => normalizeString(trait.name) !== "legado kobold"
 );
 RACES_TRAITS.kobold.push({
-  name: "Sensibilidade Ã  Luz Solar",
-  desc: "Enquanto vocÃª, o alvo de seu ataque ou o que vocÃª tenta perceber estiver sob luz solar direta, vocÃª tem desvantagem na jogada de ataque e em testes de Sabedoria (PercepÃ§Ã£o) que dependam da visÃ£o."
+  name: "Sensibilidade à Luz Solar",
+  desc: "Enquanto você, o alvo de seu ataque ou o que você tenta perceber estiver sob luz solar direta, você tem desvantagem na jogada de ataque e em testes de Sabedoria (Percepção) que dependam da visão."
 });
-RACES_TRAITS.bugbear.push(
-  { name: "VisÃ£o no Escuro", desc: "Enxerga na penumbra e na escuridÃ£o a atÃ 18 metros." },
-  { name: "ConstituiÃ§Ã£o Poderosa", desc: "Conta como uma categoria de tamanho maior para determinar sua capacidade de carga, e o peso que pode empurrar, arrastar ou levantar." }
-);
+if (!RACES_TRAITS.bugbear.some((t) => normalizeString(t.name) === "visao no escuro")) {
+  RACES_TRAITS.bugbear.push({
+    name: "Visão no Escuro",
+    desc: "Enxerga na penumbra e na escuridão a até 18 metros."
+  });
+}
 RACES_TRAITS.centauro.push({
   name: "Afinidade Natural",
-  desc: "VocÃª tem proficiÃªncia em uma perÃ­cia Ã  escolha entre Adestrar Animais, Natureza, PercepÃ§Ã£o ou SobrevivÃªncia."
+  desc: "Você tem proficiência em uma perícia à escolha entre Adestrar Animais, Medicina, Natureza ou Sobrevivência."
 });
 
 // Populate the old RACE_DETAILS_ENRICHMENT structure dynamically for 100% backward compatibility

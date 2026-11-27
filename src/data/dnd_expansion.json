@@ -1770,14 +1770,6 @@
           "Defesa nas Montarias"
         ],
         "desc": "Guardiões montados inabaláveis que protegem seus aliados."
-      },
-      {
-        "name": "Mestre de Batalha",
-        "traits": [
-          "Dados de Superioridade",
-          "Manobras marciais"
-        ],
-        "desc": "Tático de combate versado em derrubar, desarmar e flanquear."
       }
     ],
     "Mago": [

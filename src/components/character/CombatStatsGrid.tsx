@@ -37,19 +37,11 @@ export default function CombatStatsGrid({
   const isCustomSpeedActive = character?.stats?.customSpeed !== undefined && character?.stats?.customSpeed !== null;
 
   const handleRollInitiative = () => {
-    const feats = character?.feats || character?.stats?.feats || [];
-    const hasAlert = feats.includes("Alerta") || feats.includes("Alert");
-    const charClass = (character?.char_class || character?.class_name || "").trim().toLowerCase();
-    const isBard = charClass === "bardo" || charClass === "bard";
-    const level = character?.level || 1;
-    const profBonus = Math.ceil(level / 4) + 1;
-    const jackBonus = (isBard && level >= 2) ? Math.floor(profBonus / 2) : 0;
-
     roll(20, initiative, "Iniciativa", {
       attr: desMod,
       prof: 0,
       expertise: 0,
-      extra: (hasAlert ? 5 : 0) + jackBonus,
+      extra: initiative - desMod,
     });
   };
 

@@ -92,7 +92,7 @@ export const BACKGROUNDS: Background[] = [
     name: "Artista",
     quote: "A vida não é senão um grande palco, e todos devem interpretar o papel que lhes foi dado da melhor maneira possível.",
     desc: "Onde as palavras falham, a música, o drama e a arte prevalecem. Você prospera nos holofotes, cativando tabernas barulhentas e cortes requintadas com o seu carisma e talento natural.",
-    skills: ["Acrobacia", "Performance"],
+    skills: ["Acrobacia", "Atuação"],
     tools: ["Kit de disfarce ou instrumento musical (escolha um)"],
     equipment: ["Instrumento musical", "Favor de admirador", "Fantasia", "15 PO"],
     featureName: "Popularidade Inata",

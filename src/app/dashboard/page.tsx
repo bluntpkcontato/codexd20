@@ -32,7 +32,8 @@ const CLASS_THEMES: Record<string, { gradient: string; accent: string; image?: s
   "Feiticeiro": { gradient: "from-stone-900 via-zinc-950 to-zinc-900", accent: "#8b5cf6", image: "/class_feiticeiro.png", quote: "A magia não é um estudo. É o fogo que queima em minhas veias." },
   "Bruxo": { gradient: "from-stone-900 via-zinc-950 to-zinc-900", accent: "#6366f1", image: "/class_bruxo.png", quote: "Pactos selados no escuro trazem poderes inacreditáveis... por um preço." },
   "Monge": { gradient: "from-stone-900 via-zinc-950 to-zinc-900", accent: "#f59e0b", image: "/class_monge.png", quote: "A mente quieta canaliza o Ki; o punho firme quebra a montanha." },
-  "Patrulheiro": { gradient: "from-stone-900 via-zinc-950 to-zinc-900", accent: "#10b981", image: "/class_patrulheiro.png", quote: "Nenhuma trilha é desconhecida, nenhuma presa escapa do meu arco." }
+  "Patrulheiro": { gradient: "from-stone-900 via-zinc-950 to-zinc-900", accent: "#10b981", image: "/class_patrulheiro.png", quote: "Nenhuma trilha é desconhecida, nenhuma presa escapa do meu arco." },
+  "Artífice": { gradient: "from-cyan-950 via-zinc-950 to-zinc-900", accent: "#06b6d4", image: "/class_artifice.png", quote: "A magia não é um mistério intocável; é uma engrenagem esperando pelas ferramentas certas." }
 };
 
 function CharacterList({ router, search, setSearch }: { router: any; search: string; setSearch: (v: string) => void }) {

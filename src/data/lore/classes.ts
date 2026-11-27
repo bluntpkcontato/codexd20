@@ -164,6 +164,17 @@ const ENRICHED_CLASSES_LORE: Record<string, ClassLore> = {
       "Um caçador de cultistas que aceitou poder de uma entidade para derrotar os próprios seguidores dela."
     ],
     playerQuestion: "O que seu patrono ofereceu que você não conseguiu recusar?"
+  },
+  artifice: {
+    introduction: "“A magia não é um dom místico intocável; é uma engrenagem esperando pelas ferramentas certas.”",
+    identity: "Artífices são mestres da invenção arcana que canalizam feitiços através de engenhocas, elixires, armaduras rúnicas e ferramentas de artesão. Para eles, toda relíquia ou mecanismo pode ser aprimorado com infusões precisas.",
+    gameplayFantasy: "Como Artífice, você combina conjuração preparada baseada em Inteligência desde o primeiro nível com suporte tático, armaduras médias, escudos e Infusões Mágicas versáteis que fortalecem o equipamento de todo o grupo.",
+    characterIdeas: [
+      "Uma relojoeira exilada que guarda o núcleo energético de um autômato senciente.",
+      "Um ferreiro de campanha que aprendeu a gravar sigilos arcanos em escudos quebrados.",
+      "Uma alquimista itinerante em busca de reagentes raros nas profundezas de masmorras antigas."
+    ],
+    playerQuestion: "Qual invenção inacabada você carrega consigo, e o que acontecerá quando ela finalmente funcionar?"
   }
 };
 
@@ -263,6 +274,14 @@ const CLASSES_PRESENTATION: Record<string, ClassPresentation> = {
     armors: "Nenhuma",
     weapons: "Adagas, Dardos, Slings, Bordões, Bestas Leves",
     savingThrows: ["INT", "SAB"]
+  },
+  artifice: {
+    profile: "Especialista / Conjurador",
+    summary: "Inventor arcano que infunde magia em armas, armaduras e dispositivos engenhosos.",
+    recommendedFor: "jogadores que gostam de customizar equipamentos, apoiar o grupo com utilidade tática e combinar defesa sólida com magia inteligente.",
+    armors: "Armaduras Leves, Médias e Escudos",
+    weapons: "Armas Simples, Bestas de Mão, Bestas Pesadas",
+    savingThrows: ["CON", "INT"]
   }
 };
 

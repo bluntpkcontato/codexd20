@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { calculateModifier, calculateProficiencyBonus, formatModifier, CLASS_SAVING_THROWS, getUnarmedDamageDie, DND_EQUIPMENT_CATALOG, DND_FEATS, calculateUnarmedDamage, hasSpellbook, getSpellcastingAbility, getSubclassChoiceLevel, getSpellSlotsByLevel, getFixedRacialSpells, normalizeString } from "@/utils/dndMath";
+import { calculateModifier, calculateProficiencyBonus, formatModifier, CLASS_SAVING_THROWS, getUnarmedDamageDie, DND_EQUIPMENT_CATALOG, DND_FEATS, calculateUnarmedDamage, hasSpellbook, getSpellcastingAbility, getSubclassChoiceLevel, getSpellSlotsByLevel, getFixedRacialSpells, normalizeString, hasFeat, calculateBonusHpPerLevel, parseWeaponDamageSpec, computeWeaponCombatStats, spellMatchesClass } from "@/utils/dndMath";
 import dndExpansion from "@/data/dnd_expansion.json";
 import { getClassFeaturesAtLevel, getSubclassFeatureLevels } from "@/data/classProgression";
 import { getAbilityModifier } from "@/lib/rules/abilityScores";
@@ -18,7 +18,7 @@ import { getProficiencyBonus } from "@/lib/rules/proficiency";
 import { calculateSkillBonus } from "@/lib/rules/skills";
 import { calculateSavingThrowBonus } from "@/lib/rules/savingThrows";
 import { buildRollBreakdown } from "@/lib/rules/dice";
-import { calculateInitiative, calculateArmorClass, calculateUnarmedStrikeDamage, calculateRaceSpeed } from "@/lib/rules/combat";
+import { calculateInitiative, calculateArmorClass, calculateUnarmedStrikeDamage, calculateCharacterSpeed } from "@/lib/rules/combat";
 import { supabase } from "@/lib/supabase";
 import spellsData from "@/data/spells_pt.json";
 import { getRacePresetImage, PRESET_PORTRAITS } from "@/utils/racePresets";
@@ -31,6 +31,7 @@ import CombatStatesPanel from "@/components/character/CombatStatesPanel";
 import CombatConditionsPanel from "@/components/character/CombatConditionsPanel";
 import CombatRestPanel from "@/components/character/CombatRestPanel";
 import CombatLogPanel from "@/components/character/CombatLogPanel";
+import CharacterChoicesAndAsiPanel from "@/components/character/CharacterChoicesAndAsiPanel";
 import { Volume2, VolumeX } from "lucide-react";
 import { DndChatbot } from "@/components/DndChatbot";
 import { OptimizedLoopVideo } from "@/components/OptimizedLoopVideo";
@@ -90,6 +91,7 @@ const CLASS_THEMES: Record<string, { gradient: string; accent: string; symbol: s
   "Monge":      { gradient: "from-amber-950 via-card/95 to-background",  accent: "#f59e0b", symbol: "" },
   "Paladino":   { gradient: "from-yellow-900 via-card/95 to-background", accent: "#fbbf24", symbol: "" },
   "Patrulheiro":{ gradient: "from-emerald-950 via-card/95 to-background",accent: "#10b981", symbol: "" },
+  "Artífice":   { gradient: "from-cyan-950 via-card/95 to-background",   accent: "#06b6d4", symbol: "" },
 };
 
 // ─── Chatbot Flutuante ───────────────────────────────────────────────────────
@@ -180,8 +182,10 @@ export default function CharacterSheetPage() {
   const [selectedLevelUpSubclass, setSelectedLevelUpSubclass] = useState<any>(null);
 
   // Feats
-  const [characterFeats, setCharacterFeats] = useState<string[]>([]);
+  const [characterFeats, setCharacterFeats] = useState<any[]>([]);
   const [showFeatCatalog, setShowFeatCatalog] = useState(false);
+  const [pendingHalfFeat, setPendingHalfFeat] = useState<{ feat: any; options: string[]; selectedStat: string } | null>(null);
+  const [spellBookScope, setSpellBookScope] = useState<"known" | "class" | "all">("known");
 
   // Equipment catalog
   const [showEquipmentCatalog, setShowEquipmentCatalog] = useState(false);
@@ -257,7 +261,8 @@ export default function CharacterSheetPage() {
       else if (["Guerreiro", "Paladino", "Patrulheiro"].includes(charClass)) hitDie = 10;
       else if (["Mago", "Feiticeiro"].includes(charClass)) hitDie = 6;
 
-      const calculatedMaxHp = data.stats?.maxHp || (hitDie + conMod + (level - 1) * (Math.floor(hitDie / 2) + 1 + conMod));
+      const bonusHpPerLvl = calculateBonusHpPerLevel(data);
+      const calculatedMaxHp = data.stats?.maxHp || (hitDie + conMod + bonusHpPerLvl + (level - 1) * (Math.floor(hitDie / 2) + 1 + conMod + bonusHpPerLvl));
       const calculatedHp = data.stats?.currentHp !== undefined ? data.stats.currentHp : calculatedMaxHp;
 
       setHp(calculatedHp);
@@ -280,11 +285,11 @@ export default function CharacterSheetPage() {
 
       // Set resources based on class and level
       if (charClass === "Guerreiro") {
-        const diceCount = level >= 7 ? 5 : 4;
+        const diceCount = level >= 15 ? 6 : level >= 7 ? 5 : 4;
         setSuperiorityDice(data.stats?.superiorityDice !== undefined ? data.stats.superiorityDice : diceCount);
         setMaxSuperiorityDice(diceCount);
       } else if (charClass === "Bárbaro") {
-        const rCount = level >= 6 ? 4 : level >= 3 ? 3 : 2;
+        const rCount = level >= 20 ? 99 : level >= 17 ? 6 : level >= 12 ? 5 : level >= 6 ? 4 : level >= 3 ? 3 : 2;
         setRageSlots(data.stats?.rageSlots !== undefined ? data.stats.rageSlots : rCount);
         setMaxRageSlots(rCount);
       }
@@ -425,11 +430,7 @@ export default function CharacterSheetPage() {
   const modStr = formatModifier;
 
   const getCharacterSpeed = (char: any) => {
-    if (!char) return 9;
-    if (char.stats?.customSpeed !== undefined) {
-      return char.stats.customSpeed;
-    }
-    return calculateRaceSpeed(char.race);
+    return calculateCharacterSpeed(char, inventory);
   };
 
   const getArmorClass = () => {
@@ -464,6 +465,27 @@ export default function CharacterSheetPage() {
       isCrit: false,
       isFail: false
     }, ...p]);
+  };
+
+  const rollWeaponDamage = (diceCount: number, diceSides: number, modifier: number, label: string, breakdown?: any) => {
+    const rolls: number[] = [];
+    for (let i = 0; i < Math.max(1, diceCount); i++) {
+      rolls.push(Math.floor(Math.random() * Math.max(1, diceSides)) + 1);
+    }
+    const diceSum = rolls.reduce((a, b) => a + b, 0);
+    const total = diceSum + modifier;
+    const newRoll = {
+      label: diceCount > 1 ? `${label} [${rolls.join("+")}]` : label,
+      result: diceSum,
+      modifier,
+      sides: diceSides,
+      total,
+      isCrit: false,
+      isFail: false,
+      breakdown,
+    };
+    setRollLog((p) => [newRoll, ...p.slice(0, 14)]);
+    setActiveRoll(newRoll);
   };
 
   const roll = (sides: number, modifier: number = 0, label: string = "Rolagem", breakdown?: any) => {
@@ -774,7 +796,8 @@ export default function CharacterSheetPage() {
                 <button 
                   onClick={() => {
                     const initMod = calculateInitiative(character);
-                    roll(20, initMod, "Iniciativa", { attr: initMod });
+                    const baseDesMod = calcMod(stats.DES || 10);
+                    roll(20, initMod, "Iniciativa", { attr: baseDesMod, extra: initMod - baseDesMod });
                   }}
                   className="rounded-2xl p-3 border border-border bg-surface/50 backdrop-blur-xl flex flex-col items-center justify-center text-center transition-all hover:scale-105 active:scale-95 cursor-pointer group shadow-lg"
                 >
@@ -795,7 +818,7 @@ export default function CharacterSheetPage() {
                   <Eye className="w-4 h-4 text-sky-400 mb-1" />
                   <p className="text-[9px] text-text-secondary uppercase tracking-widest font-black">Perc. Pas.</p>
                   <p className="text-2xl font-heading font-black text-sky-400 mt-0.5">
-                    {10 + calculateSkillBonus(character, "Percepção", 0).total + (characterFeats.includes("Observador") || characterFeats.includes("Observer") ? 5 : 0)}
+                    {10 + calculateSkillBonus(character, "Percepção", 0).total + (hasFeat(character, ["Observador", "Observant", "Observer"]) ? 5 : 0)}
                   </p>
                 </div>
 
@@ -926,8 +949,11 @@ export default function CharacterSheetPage() {
                   const skillDetails = calculateSkillBonus(character, skill.name, 0);
                   const isProf = skillDetails.isProficient;
                   const isExpt = skillDetails.hasExpertise;
+                  const appliedProf = isProf || isExpt ? skillDetails.profBonus : 0;
+                  const appliedExpt = isExpt ? skillDetails.profBonus : 0;
+                  const appliedExtra = skillDetails.total - skillDetails.baseMod - appliedProf - appliedExpt;
                   return (
-                    <button key={skill.name} onClick={() => roll(20, skillDetails.total, `${skill.name}${isExpt ? " (Expt.)" : isProf ? " (Prof.)" : ""}`, { attr: skillDetails.baseMod, prof: skillDetails.profBonus, expertise: (isExpt ? skillDetails.profBonus : 0), extra: skillDetails.extraBonus })}
+                    <button key={skill.name} onClick={() => roll(20, skillDetails.total, `${skill.name}${isExpt ? " (Expt.)" : isProf ? " (Prof.)" : ""}`, { attr: skillDetails.baseMod, prof: appliedProf, expertise: appliedExpt, extra: appliedExtra })}
                       className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg border text-left transition-all hover:scale-[1.01] active:scale-100 group"
                       style={{ background: isExpt ? "rgba(156,128,51,0.08)" : isProf ? "rgba(156,128,51,0.04)" : "rgba(255,255,255,0.02)", borderColor: isExpt ? "rgba(156,128,51,0.4)" : isProf ? "rgba(156,128,51,0.25)" : "rgba(255,255,255,0.05)" }}>
                       <span className="text-xs font-medium text-gray-300 group-hover:text-white transition-colors truncate">
@@ -954,6 +980,30 @@ export default function CharacterSheetPage() {
                 </h2>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {inventory.filter((item) => item.type === "Arma" && item.equipped).map((weapon, wIdx) => {
+                    const wCombat = computeWeaponCombatStats(weapon, character, inventory, isRaging);
+                    return (
+                      <div key={`${weapon.name}-${wIdx}`} className="rounded-2xl overflow-hidden border border-red-500/20 bg-surface/50">
+                        <div className="px-4 py-3 border-b border-red-500/10 bg-red-500/5">
+                          <p className="font-heading font-bold text-red-300 flex items-center gap-2 truncate"><Sword className="w-4 h-4 shrink-0 text-red-400" /> {weapon.name}</p>
+                          <p className="text-xs text-gray-500 mt-0.5">
+                            {wCombat.abilityUsed} {modStr(wCombat.abilityMod)} • {wCombat.spec.label}{modStr(wCombat.damageBonus)}
+                          </p>
+                        </div>
+                        <div className="p-3 flex gap-2">
+                          <button onClick={() => roll(20, wCombat.hitBonus, `Acerto (${weapon.name})`, { attr: wCombat.abilityMod, prof: profBonus, ...(wCombat.archeryBonus ? { extra: wCombat.archeryBonus } : {}) })}
+                            className="flex-1 py-2 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 hover:scale-[1.02] active:scale-100"
+                            style={{ background: "linear-gradient(135deg, rgba(239,68,68,0.8), rgba(220,38,38,0.8))" }}>
+                            Acerto {modStr(wCombat.hitBonus)}
+                          </button>
+                          <button onClick={() => rollWeaponDamage(wCombat.spec.diceCount, wCombat.spec.diceSides, wCombat.damageBonus, `Dano (${weapon.name})`, { attr: wCombat.abilityMod, extra: wCombat.rageBonus + wCombat.duelingBonus })}
+                            className="flex-1 py-2 rounded-xl text-sm font-bold text-red-300 border border-red-500/30 transition-all hover:bg-red-500/15 hover:scale-[1.02] active:scale-100">
+                            Dano {wCombat.spec.label}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
                   <div className="rounded-2xl overflow-hidden border border-red-500/20 bg-surface/50">
                     <div className="px-4 py-3 border-b border-red-500/10 bg-red-500/5">
                       <p className="font-heading font-bold text-red-400 flex items-center gap-2"><Sword className="w-4 h-4" /> Ataque Desarmado</p>
@@ -1001,7 +1051,7 @@ export default function CharacterSheetPage() {
                     const info = ATTR_INFO[attr];
                     const Icon = info?.icon || Star;
                     return (
-                      <button key={attr} onClick={() => roll(20, saveDetails.total, `Salvaguarda de ${info?.name || attr}`, { attr: saveDetails.baseMod, prof: saveDetails.profBonus, extra: saveDetails.extraBonus })}
+                      <button key={attr} onClick={() => roll(20, saveDetails.total, `Salvaguarda de ${info?.name || attr}`, { attr: saveDetails.baseMod, prof: saveDetails.isProficient ? saveDetails.profBonus : 0, extra: saveDetails.extraBonus })}
                         className="flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all hover:scale-[1.02] active:scale-100 group"
                         style={{ background: saveDetails.isProficient ? "rgba(201,168,76,0.08)" : "var(--color-surface)", borderColor: saveDetails.isProficient ? "var(--color-border-strong)" : "var(--color-border)" }}>
                         <Icon className={`w-4 h-4 ${info?.color} opacity-60 group-hover:opacity-100 transition-opacity shrink-0`} />
@@ -1074,6 +1124,64 @@ export default function CharacterSheetPage() {
                   </div>
                 </div>
               )}
+
+              {/* Características Raciais, de Classe e de Antecedente */}
+              {((Array.isArray(character.features) && character.features.length > 0) || character.stats?.background_feature) && (
+                <div className="text-left">
+                  <h2 className="text-xs font-heading font-bold text-primary/60 uppercase tracking-widest mb-3 flex items-center gap-2">
+                    <div className="h-px flex-1 bg-gradient-to-r from-primary/30 to-transparent" />
+                    Características & Habilidades
+                    <div className="h-px flex-1 bg-gradient-to-l from-primary/30 to-transparent" />
+                  </h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    {character.stats?.background_feature?.name && (
+                      <div className="p-3 rounded-xl border border-amber-500/20 bg-amber-950/10">
+                        <p className="text-xs font-bold text-amber-300">{character.stats.background_feature.name} <span className="text-[9px] uppercase text-amber-500/80">(Antecedente)</span></p>
+                        {character.stats.background_feature.desc && (
+                          <p className="text-[11px] text-gray-400 mt-1 leading-relaxed">{character.stats.background_feature.desc}</p>
+                        )}
+                      </div>
+                    )}
+                    {(character.features || []).map((feat: any, fIdx: number) => {
+                      const fName = typeof feat === "string" ? feat : feat?.name;
+                      const fDesc = typeof feat === "string" ? "" : feat?.desc;
+                      if (!fName) return null;
+                      return (
+                        <div key={`feat-${fIdx}`} className="p-3 rounded-xl border border-border bg-surface/50">
+                          <p className="text-xs font-bold text-primary">{fName}</p>
+                          {fDesc && <p className="text-[11px] text-gray-400 mt-1 leading-relaxed">{fDesc}</p>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Idiomas, Ferramentas e Prelúdio */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-left">
+                <div className="p-4 rounded-2xl border border-border bg-surface/50 space-y-2">
+                  <p className="text-[10px] font-heading font-bold text-primary uppercase tracking-widest">Proficiências & Idiomas</p>
+                  <div className="space-y-1.5 text-xs text-gray-300">
+                    <p><span className="text-gray-500 font-bold">Idiomas:</span> {(character.languages || character.stats?.languages || ["Comum"]).join(", ")}</p>
+                    {(character.tools?.length > 0 || character.stats?.tools?.length > 0) && (
+                      <p><span className="text-gray-500 font-bold">Ferramentas:</span> {(character.tools || character.stats?.tools || []).join(", ")}</p>
+                    )}
+                    {(character.vehicles?.length > 0 || character.stats?.vehicles?.length > 0) && (
+                      <p><span className="text-gray-500 font-bold">Veículos:</span> {(character.vehicles || character.stats?.vehicles || []).join(", ")}</p>
+                    )}
+                    {character.stats?.alignment && (
+                      <p><span className="text-gray-500 font-bold">Alinhamento:</span> {character.stats.alignment}</p>
+                    )}
+                  </div>
+                </div>
+
+                {character.lore && (
+                  <div className="p-4 rounded-2xl border border-border bg-surface/50 space-y-2">
+                    <p className="text-[10px] font-heading font-bold text-primary uppercase tracking-widest">Crônica & Prelúdio</p>
+                    <p className="text-xs text-gray-300 font-serif italic leading-relaxed line-clamp-5">{character.lore}</p>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -1109,12 +1217,14 @@ export default function CharacterSheetPage() {
 
               {/* Attacks Panel */}
               <CombatAttacksPanel
+                character={character}
                 inventory={inventory}
                 stats={stats}
                 calcMod={calcMod}
                 isRaging={isRaging}
                 profBonus={profBonus}
                 roll={roll}
+                rollWeaponDamage={rollWeaponDamage}
               />
 
               {/* Quick Actions / Healing Panel */}
@@ -1297,34 +1407,38 @@ export default function CharacterSheetPage() {
                         ? [...DND_EQUIPMENT_CATALOG.armor, ...DND_EQUIPMENT_CATALOG.shields]
                         : DND_EQUIPMENT_CATALOG.adventuring_gear;
                         
-                      const getEstimatedPrice = (item: any) => {
-                        const n = item.name.toLowerCase();
-                        if (n.includes("poção")) return "50 PO";
-                        if (n.includes("corda")) return "1 PO";
-                        if (n.includes("mochila") || n.includes("kit")) return "5 PO";
-                        if (item.type === "Arma") return `${item.bonus * 2} PO`;
-                        if (item.type === "Armadura") {
-                           if (item.bonus >= 18) return "1500 PO";
-                           if (item.bonus >= 16) return "200 PO";
-                           return `${item.bonus * 4} PO`;
+                      const formatOfficialPrice = (item: any) => {
+                        const p = Number(item.price);
+                        if (!isNaN(p) && p > 0) {
+                          if (p >= 1) return `${p} PO`;
+                          if (p >= 0.1) return `${Math.round(p * 10)} PP`;
+                          return `${Math.max(1, Math.round(p * 100))} PC`;
                         }
-                        if (item.type === "Escudo") return "10 PO";
-                        return "2 PO";
+                        return "1 PO";
                       };
 
                       return allItems
                         .filter(item => item.name.toLowerCase().includes(equipCatalogSearch.toLowerCase()) || (item.desc && item.desc.toLowerCase().includes(equipCatalogSearch.toLowerCase())))
-                        .map((item, idx) => (
+                        .map((item: any, idx: number) => (
                           <div key={idx} className="w-full text-left flex items-center gap-3 px-4 py-3 border-b border-white/5 hover:bg-white/5 transition-colors group">
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-bold text-[#e8dfc0]">{item.name}</p>
                               <p className="text-[10px] text-gray-500 mb-1">{item.desc || "Item de Aventura"}</p>
                               <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-950/40 border border-amber-500/20 text-amber-500 text-[10px] font-bold">
-                                 {getEstimatedPrice(item)}
+                                 {formatOfficialPrice(item)}
                               </div>
                             </div>
                             <Button size="sm" onClick={() => {
-                              const newItem = { name: item.name, type: item.type || "Equipamento", weight: item.weight || 1, amount: 1, bonus: item.bonus || 0, equipped: false };
+                              const newItem = {
+                                name: item.name,
+                                type: item.type || "Equipamento",
+                                weight: item.weight ?? 1,
+                                amount: 1,
+                                bonus: item.bonus || 0,
+                                dice: item.dice,
+                                desc: item.desc,
+                                equipped: false,
+                              };
                               const updated = [...inventory, newItem];
                               setInventory(updated);
                               saveCharacterChanges({ inventory: updated });
@@ -1388,10 +1502,10 @@ export default function CharacterSheetPage() {
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-sm text-gray-200 truncate">{item.name}</p>
                     <p className="text-[10px] text-gray-500 uppercase font-bold">
-                      {item.type} • {item.weight} lbs • Qtd: {item.amount}
-                      {item.type === "Armadura" && ` • CA Base ${item.bonus}`}
-                      {item.type === "Escudo" && ` • Bônus CA +${item.bonus}`}
-                      {item.type === "Arma" && ` • Dano 1d${item.bonus}`}
+                      {item.type} • {Number(item.weight ?? 0)} lbs • Qtd: {Number(item.amount ?? 1)}
+                      {item.type === "Armadura" && item.bonus ? ` • CA Base ${item.bonus}` : ""}
+                      {item.type === "Escudo" ? ` • Bônus CA +${item.bonus || 2}` : ""}
+                      {item.type === "Arma" ? ` • Dano ${parseWeaponDamageSpec(item, charClass, level).label}` : ""}
                     </p>
                   </div>
                   {["Arma", "Armadura", "Escudo"].includes(item.type) && (
@@ -1433,9 +1547,81 @@ export default function CharacterSheetPage() {
         )}
 
         {/* ═══ ABA: GRIMÓRIO (Spells Browser) ═══ */}
-        {tab === "grimorio" && (
+        {tab === "grimorio" && (() => {
+          const activeSub = character.subclass || character.stats?.subclass || "";
+          const normC = normalizeString(charClass);
+          const normS = normalizeString(activeSub);
+          const isThirdCaster =
+            (normC === "guerreiro" || normC === "ladino") &&
+            (normS.includes("arcano") || normS.includes("eldritch") || normS.includes("trickster"));
+          const spellAttr = isThirdCaster ? "INT" : (getSpellcastingAbility(charClass) || "CAR");
+          const spellMod = calcMod(stats[spellAttr] || 10);
+          const spellSaveDc = 8 + profBonus + spellMod;
+          const spellAttackMod = profBonus + spellMod;
+          const hasAnySlots = Object.values(spellSlots).some((s) => s && s.max > 0);
+
+          const isSpellKnownHelper = (spell: any): boolean => {
+            const knownSpells: string[] = character.spells || [];
+            const spellFull = spell.name_pt || spell.name_en;
+            const spellPtBase = normalizeString((spell.name_pt || "").split(" (")[0]);
+            const spellFullNorm = normalizeString(spellFull);
+            const spellEnNorm = normalizeString(spell.name_en || "");
+            return knownSpells.some((known: string) => {
+              const normKnown = normalizeString(known);
+              const normKnownBase = normalizeString(String(known).split(" (")[0]);
+              return (
+                normKnown === spellFullNorm ||
+                (spellPtBase && normKnownBase === spellPtBase) ||
+                (spellEnNorm && normKnown === spellEnNorm)
+              );
+            });
+          };
+
+          return (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 text-left">
             <div className="lg:col-span-2 space-y-4">
+              {/* Barra de Atributos de Conjuração (CD e Ataque Mágico) */}
+              <div className="grid grid-cols-3 gap-3 rounded-2xl p-3.5 border border-primary/20 bg-surface/50">
+                <div className="text-center border-r border-white/5">
+                  <span className="text-[9px] text-gray-500 uppercase font-bold tracking-widest block">Atributo</span>
+                  <span className="text-lg font-heading font-black text-primary">{spellAttr} ({modStr(spellMod)})</span>
+                </div>
+                <div className="text-center border-r border-white/5">
+                  <span className="text-[9px] text-gray-500 uppercase font-bold tracking-widest block">CD de Magia</span>
+                  <span className="text-lg font-heading font-black text-purple-400">{spellSaveDc}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => roll(20, spellAttackMod, `Ataque Mágico (${spellAttr})`, { attr: spellMod, prof: profBonus })}
+                  className="text-center rounded-xl hover:bg-purple-500/10 transition-colors cursor-pointer"
+                >
+                  <span className="text-[9px] text-purple-300 uppercase font-bold tracking-widest block">Rolar Ataque Mágico</span>
+                  <span className="text-lg font-heading font-black text-purple-300">{modStr(spellAttackMod)}</span>
+                </button>
+              </div>
+
+              {/* Filtros de Escopo + Busca + Círculo 0 a 9 */}
+              <div className="flex flex-wrap gap-1.5">
+                {([
+                  { id: "known", label: `Minhas Magias (${(character.spells || []).length})` },
+                  { id: "class", label: `Catálogo de ${charClass}` },
+                  { id: "all", label: "Todas as Magias" },
+                ] as const).map((sc) => (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() => setSpellBookScope(sc.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                      spellBookScope === sc.id
+                        ? "bg-primary text-black border-primary"
+                        : "bg-surface/40 text-gray-400 border-border hover:text-white"
+                    }`}
+                  >
+                    {sc.label}
+                  </button>
+                ))}
+              </div>
+
               <div className="flex gap-2">
                 <Input
                   placeholder="Buscar magia no Grimório..."
@@ -1445,15 +1631,15 @@ export default function CharacterSheetPage() {
                 />
                 <select value={spellLevelFilter} onChange={e => setSpellLevelFilter(e.target.value)} className="bg-background border border-border rounded-lg text-xs px-2 text-text-primary outline-none focus:border-primary/50">
                   <option value="Todos">Todos Círculos</option>
-                  <option value="0">Truque</option>
-                  <option value="1">1º Círculo</option>
-                  <option value="2">2º Círculo</option>
-                  <option value="3">3º Círculo</option>
+                  <option value="0">Truque (0)</option>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((c) => (
+                    <option key={c} value={String(c)}>{c}º Círculo</option>
+                  ))}
                 </select>
               </div>
 
-              {/* Spell Slots tracker for spellcasters */}
-              {["Mago", "Feiticeiro", "Clérigo", "Druida", "Bardo", "Bruxo", "Paladino", "Patrulheiro"].includes(character.char_class || character.class_name) && (
+              {/* Spell Slots tracker for all spellcasters (incl. Artífice, Cavaleiro Arcano, Trapaceiro Arcano) */}
+              {hasAnySlots && (
                 <div className="rounded-2xl p-4 border border-border bg-surface/50 space-y-3">
                   <p className="text-xs text-primary font-bold uppercase tracking-wider">Espaços de Magia</p>
                   <div className="flex flex-wrap gap-3">
@@ -1484,29 +1670,23 @@ export default function CharacterSheetPage() {
               )}
 
               {/* Spells List */}
-              <div className="space-y-2 max-h-[400px] overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
                 {spellsData
                   .filter(s => {
                     const matchSearch = s.name_pt.toLowerCase().includes(searchSpell.toLowerCase()) || s.name_en.toLowerCase().includes(searchSpell.toLowerCase());
                     const matchLevel = spellLevelFilter === "Todos" || String(s.level) === spellLevelFilter;
-                    return matchSearch && matchLevel;
+                    if (!matchSearch || !matchLevel) return false;
+                    if (spellBookScope === "known") return isSpellKnownHelper(s);
+                    if (spellBookScope === "class") return spellMatchesClass(s, charClass, activeSub) || isSpellKnownHelper(s);
+                    return true;
                   })
-                  .slice(0, 50)
+                  .slice(0, 80)
                   .map((spell, idx) => {
-                    const knownSpells: string[] = character.spells || [];
                     const spellFull = spell.name_pt || spell.name_en;
                     const spellPtBase = normalizeString((spell.name_pt || "").split(" (")[0]);
                     const spellFullNorm = normalizeString(spellFull);
                     const spellEnNorm = normalizeString(spell.name_en || "");
-                    const isKnown = knownSpells.some((known: string) => {
-                      const normKnown = normalizeString(known);
-                      const normKnownBase = normalizeString(String(known).split(" (")[0]);
-                      return (
-                        normKnown === spellFullNorm ||
-                        (spellPtBase && normKnownBase === spellPtBase) ||
-                        (spellEnNorm && normKnown === spellEnNorm)
-                      );
-                    });
+                    const isKnown = isSpellKnownHelper(spell);
                     return (
                       <div key={idx} onClick={() => setSelectedSpell(spell)} className="flex items-center gap-3 p-3 rounded-xl border border-border bg-surface/50 hover:border-primary/30 transition-all cursor-pointer">
                         <div className="w-8 h-8 rounded-full border border-primary/30 flex items-center justify-center font-bold text-xs text-primary bg-primary/5 shrink-0">
@@ -1586,33 +1766,44 @@ export default function CharacterSheetPage() {
                       return null;
                     })()}
 
-                    {/* Spell Actions */}
+                    {/* Spell Actions with Upcasting */}
                     <div className="mt-auto flex flex-col gap-2">
-                      {selectedSpell.level > 0 ? (
-                        <button
-                          onClick={() => {
-                            const lvl = selectedSpell.level;
-                            const slots = spellSlots[lvl];
-                            if (slots && slots.current > 0) {
-                              const updated = { ...spellSlots, [lvl]: { ...slots, current: slots.current - 1 } };
-                              setSpellSlots(updated);
-                              saveCharacterChanges({ stats: { [`spellSlots${lvl}`]: updated[lvl].current } });
-                              setRollLog(p => [{ label: `Conjurou: ${selectedSpell.name_pt}`, result: 1, modifier: 0, sides: 0, total: 1, isCrit: false, isFail: false }, ...p]);
-                            } else {
-                              alert("Sem espaços de magia de nível " + lvl + " disponíveis!");
-                            }
-                          }}
-                          className={`w-full py-2.5 font-black text-xs rounded-xl shadow-[0_4px_10px_rgba(0,0,0,0.3)] transition-all active:scale-95 ${
-                            spellSlots[selectedSpell.level] && spellSlots[selectedSpell.level].current > 0
-                            ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-500 hover:to-indigo-500 border border-blue-400/30"
-                            : "bg-gray-800 text-gray-500 cursor-not-allowed border border-gray-700"
-                          }`}
-                        >
-                          {spellSlots[selectedSpell.level] && spellSlots[selectedSpell.level].current > 0 
-                            ? ` Conjurar (Gasta Slot ${selectedSpell.level})` 
-                            : ` Sem Slots de Nível ${selectedSpell.level}`}
-                        </button>
-                      ) : (
+                      {selectedSpell.level > 0 ? (() => {
+                        const availableCircles = Array.from({ length: 9 }, (_, i) => i + 1).filter(
+                          (c) => c >= selectedSpell.level && (spellSlots[c]?.current || 0) > 0
+                        );
+                        const lowestCircle = availableCircles[0];
+                        return availableCircles.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {availableCircles.map((circle) => (
+                              <button
+                                key={circle}
+                                onClick={() => {
+                                  const slots = spellSlots[circle];
+                                  const updated = { ...spellSlots, [circle]: { ...slots, current: slots.current - 1 } };
+                                  setSpellSlots(updated);
+                                  saveCharacterChanges({ stats: { [`spellSlots${circle}`]: updated[circle].current } });
+                                  setRollLog(p => [{ label: `Conjurou ${selectedSpell.name_pt} (${circle}º Círculo)`, result: 1, modifier: 0, sides: 0, total: 1, isCrit: false, isFail: false }, ...p]);
+                                }}
+                                className={`flex-1 min-w-[120px] py-2 px-2 font-black text-xs rounded-xl transition-all active:scale-95 ${
+                                  circle === lowestCircle
+                                    ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:from-blue-500 hover:to-indigo-500 border border-blue-400/30"
+                                    : "bg-indigo-950/60 text-indigo-300 border border-indigo-500/30 hover:bg-indigo-900/60"
+                                }`}
+                              >
+                                Conjurar ({circle}º Círculo)
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <button
+                            disabled
+                            className="w-full py-2.5 font-black text-xs rounded-xl bg-gray-800 text-gray-500 cursor-not-allowed border border-gray-700"
+                          >
+                            Sem Slots de {selectedSpell.level}º+ Círculo
+                          </button>
+                        );
+                      })() : (
                          <button
                           onClick={() => {
                             setRollLog(p => [{ label: `Conjurou Truque: ${selectedSpell.name_pt}`, result: 1, modifier: 0, sides: 0, total: 1, isCrit: false, isFail: false }, ...p]);
@@ -1633,7 +1824,8 @@ export default function CharacterSheetPage() {
               )}
             </div>
           </div>
-        )}
+          );
+        })()}
 
         {/* ═══ ABA: DADOS ═══ */}
         {tab === "dados" && (
@@ -1696,66 +1888,199 @@ export default function CharacterSheetPage() {
         )}
 
         {/* ═══ ABA: TALENTOS ═══ */}
-        {tab === "talentos" && (
+        {tab === "talentos" && (() => {
+          const HALF_FEAT_OPTIONS: Record<string, string[]> = {
+            "Mestre de Armaduras Pesadas": ["FOR"],
+            "Iniciativa Aguçada": ["DES"],
+            "Durável": ["CON"],
+            "Atleta": ["FOR", "DES"],
+            "Mestre de Armas": ["FOR", "DES"],
+            "Observador": ["INT", "SAB"],
+            "Cozinheiro": ["CON", "CAR"],
+            "Campeão Mágico": ["INT", "SAB", "CAR"],
+            "Tocado por Fada": ["INT", "SAB", "CAR"],
+            "Tocado por Sombras": ["INT", "SAB", "CAR"],
+            "Telecinético": ["INT", "SAB", "CAR"],
+            "Telepata": ["INT", "SAB", "CAR"],
+            "Especialista": ["FOR", "DES", "CON", "INT", "SAB", "CAR"],
+            "Guardião Resiliente (Resiliente)": ["FOR", "DES", "CON", "INT", "SAB", "CAR"],
+          };
+
+          const commitAddFeat = (featObj: any, bonusStat?: string) => {
+            const currentFeats = Array.isArray(character.feats) ? character.feats : [];
+            const record = bonusStat ? { ...featObj, bonusStat } : featObj;
+            const nextFeats = [...currentFeats, record];
+            const nextStats: Record<string, any> = { feats: nextFeats };
+
+            if (bonusStat) {
+              const curScore = Number(stats?.[bonusStat] || 10);
+              const oldConMod = Math.floor(((stats?.CON || 10) - 10) / 2);
+              const nextVal = Math.min(20, curScore + 1);
+              nextStats[bonusStat] = nextVal;
+              if (normalizeString(featObj.name).includes("resiliente")) {
+                nextStats.resilientAttr = bonusStat;
+              }
+              if (bonusStat === "CON") {
+                const newConMod = Math.floor((nextVal - 10) / 2);
+                if (newConMod > oldConMod) {
+                  const delta = (newConMod - oldConMod) * level;
+                  nextStats.maxHp = maxHp + delta;
+                  nextStats.currentHp = hp + delta;
+                  setMaxHp(maxHp + delta);
+                  setHp(hp + delta);
+                }
+              }
+            }
+
+            if (normalizeString(featObj.name).includes("grande saude") || normalizeString(featObj.name).includes("robusto")) {
+              const toughBonus = 2 * level;
+              const updatedMax = (nextStats.maxHp ?? maxHp) + toughBonus;
+              const updatedCur = (nextStats.currentHp ?? hp) + toughBonus;
+              nextStats.maxHp = updatedMax;
+              nextStats.currentHp = updatedCur;
+              setMaxHp(updatedMax);
+              setHp(updatedCur);
+            }
+
+            setCharacterFeats(nextFeats);
+            saveCharacterChanges({ feats: nextFeats, stats: nextStats });
+            setPendingHalfFeat(null);
+          };
+
+          return (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-left items-start">
             
-            {/* Lista de Talentos Ativos */}
-            <div className="space-y-4">
-              <h3 className="font-heading font-bold text-primary uppercase tracking-widest text-xs flex items-center gap-2">
-                <div className="h-px w-8 bg-primary/40" /> Seus Talentos
-              </h3>
-              
-              {!character.feats || character.feats.length === 0 ? (
-                <div className="text-center py-12 text-gray-500 text-xs border border-white/5 rounded-2xl bg-white/5">
-                  <Sparkles className="w-8 h-8 mx-auto mb-2 opacity-30" />
-                  Nenhum talento adquirido ainda.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {character.feats.map((f: any, i: number) => (
-                    <div key={i} className="p-4 rounded-xl border border-border bg-surface/50 relative group">
-                      <div className="flex justify-between items-start mb-2">
-                        <h4 className="font-bold text-primary">{f.name}</h4>
-                        <button onClick={() => {
-                          const updated = character.feats.filter((_:any, idx:number) => idx !== i);
-                          saveCharacterChanges({ feats: updated });
-                        }} className="text-gray-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                          <Trash className="w-4 h-4" />
-                        </button>
-                      </div>
-                      {f.requirement && <p className="text-[10px] text-gray-500 uppercase font-bold mb-2">Pré-req: {f.requirement}</p>}
-                      <p className="text-xs text-gray-300 leading-relaxed whitespace-pre-line">{f.desc}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
+            {/* Coluna Esquerda: Talentos Ativos + ASI + Escolhas de Classe/Subclasse */}
+            <div className="space-y-6">
+              <div className="space-y-4">
+                <h3 className="font-heading font-bold text-primary uppercase tracking-widest text-xs flex items-center gap-2">
+                  <div className="h-px w-8 bg-primary/40" /> Seus Talentos
+                </h3>
+                
+                {!character.feats || character.feats.length === 0 ? (
+                  <div className="text-center py-10 text-gray-500 text-xs border border-white/5 rounded-2xl bg-white/5">
+                    <Sparkles className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                    Nenhum talento adquirido ainda.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {character.feats.map((rawFeat: any, i: number) => {
+                      const f = typeof rawFeat === "string"
+                        ? (DND_FEATS.find((df) => df.name === rawFeat) || { name: rawFeat, desc: "Talento adquirido." })
+                        : rawFeat;
+                      return (
+                        <div key={i} className="p-4 rounded-xl border border-border bg-surface/50 relative group">
+                          <div className="flex justify-between items-start mb-2">
+                            <div>
+                              <h4 className="font-bold text-primary">{f.name}</h4>
+                              {rawFeat?.bonusStat && (
+                                <span className="text-[10px] text-emerald-400 font-bold uppercase">+1 {rawFeat.bonusStat} aplicado</span>
+                              )}
+                            </div>
+                            <button onClick={() => {
+                              const updated = character.feats.filter((_: any, idx: number) => idx !== i);
+                              const nextStats: Record<string, any> = { feats: updated };
+                              if (normalizeString(f.name).includes("grande saude") || normalizeString(f.name).includes("robusto")) {
+                                const newMax = Math.max(1, maxHp - 2 * level);
+                                const newCur = Math.min(hp, newMax);
+                                nextStats.maxHp = newMax;
+                                nextStats.currentHp = newCur;
+                                setMaxHp(newMax);
+                                setHp(newCur);
+                              }
+                              setCharacterFeats(updated);
+                              saveCharacterChanges({ feats: updated, stats: nextStats });
+                            }} className="text-gray-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <Trash className="w-4 h-4" />
+                            </button>
+                          </div>
+                          {f.requirement && <p className="text-[10px] text-gray-500 uppercase font-bold mb-2">Pré-req: {f.requirement}</p>}
+                          <p className="text-xs text-gray-300 leading-relaxed whitespace-pre-line">{f.desc}</p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <CharacterChoicesAndAsiPanel
+                character={character}
+                stats={stats}
+                level={level}
+                charClass={charClass}
+                maxHp={maxHp}
+                hp={hp}
+                setMaxHp={setMaxHp}
+                setHp={setHp}
+                saveCharacterChanges={saveCharacterChanges}
+              />
             </div>
 
-            {/* Adicionar Novo Talento */}
+            {/* Coluna Direita: Adicionar Novo Talento */}
             <div className="rounded-2xl border border-border bg-surface/50 p-5 space-y-5 sticky top-24">
               <h3 className="font-heading font-bold text-white uppercase tracking-widest text-xs">Adicionar Talento</h3>
               
               <div className="space-y-3">
-                <p className="text-xs text-gray-400">Escolha um talento comum da lista SRD:</p>
+                <p className="text-xs text-gray-400">Escolha um talento oficial da lista SRD / Expansão:</p>
                 <select 
                   className="w-full bg-background border border-border rounded-lg text-sm p-2.5 text-text-primary outline-none focus:border-primary/50"
                   onChange={(e) => {
                     const feat = DND_FEATS.find(f => f.name === e.target.value);
                     if (feat) {
-                      const currentFeats = character.feats || [];
-                      if (!currentFeats.some((f:any) => f.name === feat.name)) {
-                        saveCharacterChanges({ feats: [...currentFeats, feat] });
+                      if (hasFeat(character, feat.name)) {
+                        e.target.value = "";
+                        return;
                       }
-                      e.target.value = ""; // reset
+                      const statOpts = HALF_FEAT_OPTIONS[feat.name];
+                      if (statOpts && statOpts.length === 1) {
+                        commitAddFeat(feat, statOpts[0]);
+                      } else if (statOpts && statOpts.length > 1) {
+                        setPendingHalfFeat({ feat, options: statOpts, selectedStat: statOpts[0] });
+                      } else {
+                        commitAddFeat(feat);
+                      }
+                      e.target.value = "";
                     }
                   }}
                   defaultValue=""
                 >
-                  <option value="" disabled>-- Selecionar Talento SRD --</option>
+                  <option value="" disabled>-- Selecionar Talento Oficial --</option>
                   {DND_FEATS.map(f => (
                     <option key={f.name} value={f.name}>{f.name}</option>
                   ))}
                 </select>
+
+                {pendingHalfFeat && (
+                  <div className="p-3.5 rounded-xl border border-primary/30 bg-primary/10 space-y-2.5">
+                    <p className="text-xs font-bold text-primary">
+                      {pendingHalfFeat.feat.name}: Escolha o atributo para +1
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {pendingHalfFeat.options.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setPendingHalfFeat({ ...pendingHalfFeat, selectedStat: opt })}
+                          className={`px-3 py-1 rounded-lg text-xs font-bold border ${
+                            pendingHalfFeat.selectedStat === opt
+                              ? "bg-primary text-black border-primary"
+                              : "bg-black/30 text-gray-300 border-white/10"
+                          }`}
+                        >
+                          {opt} ({stats?.[opt] || 10} → {Math.min(20, (stats?.[opt] || 10) + 1)})
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="ghost" onClick={() => setPendingHalfFeat(null)} className="text-xs text-gray-400">
+                        Cancelar
+                      </Button>
+                      <Button size="sm" onClick={() => commitAddFeat(pendingHalfFeat.feat, pendingHalfFeat.selectedStat)} className="bg-primary text-black font-bold text-xs">
+                        Confirmar Talento (+1 {pendingHalfFeat.selectedStat})
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex items-center gap-3">
@@ -1772,8 +2097,7 @@ export default function CharacterSheetPage() {
                 const desc = (form.elements.namedItem('featDesc') as HTMLTextAreaElement).value;
                 
                 if (name && desc) {
-                  const currentFeats = character.feats || [];
-                  saveCharacterChanges({ feats: [...currentFeats, { name, requirement: req, desc }] });
+                  commitAddFeat({ name, requirement: req, desc });
                   form.reset();
                 }
               }}>
@@ -1796,7 +2120,8 @@ export default function CharacterSheetPage() {
 
             </div>
           </div>
-        )}
+          );
+        })()}
 
       </div>
 
@@ -1933,24 +2258,49 @@ export default function CharacterSheetPage() {
                 </div>
                 
                 {levelUpHpGained === null ? (
-                  <button
-                    onClick={() => {
-                      setRollingLevelUp(true);
-                      setTimeout(() => {
-                        const rollVal = Math.floor(Math.random() * getHitDie()) + 1;
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button
+                      onClick={() => {
+                        setRollingLevelUp(true);
+                        setTimeout(() => {
+                          const die = getHitDie();
+                          const rollVal = Math.floor(Math.random() * die) + 1;
+                          const conMod = Math.floor(((stats.CON || 10) - 10) / 2);
+                          const extraHp = calculateBonusHpPerLevel({
+                            ...character,
+                            subclass: selectedLevelUpSubclass?.name || character.subclass || character.stats?.subclass,
+                          });
+                          const gained = Math.max(1, rollVal + conMod + extraHp);
+                          setLevelUpHpGained(gained);
+                          setRollingLevelUp(false);
+                          setRollLog(p => [{ label: `Dado de Vida (Nível Up)`, result: rollVal, modifier: conMod + extraHp, sides: die, total: gained, isCrit: false, isFail: false }, ...p]);
+                        }, 400);
+                      }}
+                      disabled={rollingLevelUp}
+                      className="w-full py-2.5 px-3 rounded-xl font-bold text-black text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95"
+                      style={{ background: "linear-gradient(135deg, #9c8033, #c9a84c)" }}
+                    >
+                      {rollingLevelUp ? "Rolando..." : `Rolar 1d${getHitDie()}`}
+                    </button>
+                    <button
+                      onClick={() => {
+                        const die = getHitDie();
+                        const avgVal = Math.floor(die / 2) + 1;
                         const conMod = Math.floor(((stats.CON || 10) - 10) / 2);
-                        const gained = Math.max(1, rollVal + conMod);
+                        const extraHp = calculateBonusHpPerLevel({
+                          ...character,
+                          subclass: selectedLevelUpSubclass?.name || character.subclass || character.stats?.subclass,
+                        });
+                        const gained = Math.max(1, avgVal + conMod + extraHp);
                         setLevelUpHpGained(gained);
-                        setRollingLevelUp(false);
-                        setRollLog(p => [{ label: `Dado de Vida (Nível Up)`, result: rollVal, modifier: conMod, sides: getHitDie(), total: gained, isCrit: false, isFail: false }, ...p]);
-                      }, 800);
-                    }}
-                    disabled={rollingLevelUp}
-                    className="w-full py-2.5 rounded-xl font-bold text-black text-sm flex items-center justify-center gap-1.5 transition-all active:scale-95"
-                    style={{ background: "linear-gradient(135deg, #9c8033, #c9a84c)" }}
-                  >
-                     {rollingLevelUp ? "Rolando..." : "Rolar Dado de Vida"}
-                  </button>
+                        setRollLog(p => [{ label: `Média Oficial de PV (Nível Up)`, result: avgVal, modifier: conMod + extraHp, sides: die, total: gained, isCrit: false, isFail: false }, ...p]);
+                      }}
+                      disabled={rollingLevelUp}
+                      className="w-full py-2.5 px-3 rounded-xl font-bold text-emerald-300 border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95"
+                    >
+                      Usar Média Oficial ({Math.floor(getHitDie() / 2) + 1})
+                    </button>
+                  </div>
                 ) : (
                   <div className="text-center space-y-2">
                     <p className="text-xs text-gray-500">HP Adicionado</p>
@@ -2082,10 +2432,12 @@ export default function CharacterSheetPage() {
                       };
                       const charClass = getPortugueseClassName(charClassRaw);
                       const nextLevel = (character.level || 1) + 1;
-                      const hillDwarfBonus = String(character.race || "").toLowerCase().includes("colina") ? 1 : 0;
-                      const addedHp = (levelUpHpGained || 6) + hillDwarfBonus;
+                      const addedHp = levelUpHpGained || 6;
                       const newMaxHp = maxHp + addedHp;
                       const newHp = Math.min(hp + addedHp, newMaxHp);
+                      const nextHitDice = hitDice + 1;
+                      setHitDice(nextHitDice);
+                      setMaxHitDice(nextLevel);
                       const newProfBonus = calculateProficiencyBonus(nextLevel);
                       const oldProfBonus = calculateProficiencyBonus(character.level || 1);
 
@@ -2156,16 +2508,33 @@ export default function CharacterSheetPage() {
                       summaryObj.observacoes.push("Lembre-se de descansar para recuperar seus recursos!");
 
                       // Stats to save
-                      const bonusStats: any = { maxHp: newMaxHp, currentHp: newHp };
+                      const bonusStats: any = { maxHp: newMaxHp, currentHp: newHp, hitDice: nextHitDice };
                       if (charClass === "Guerreiro" && nextLevel === 2) {
                         bonusStats.actionSurgeUses = 1;
                       } else if (charClass === "Guerreiro" && nextLevel === 17) {
                         bonusStats.actionSurgeUses = 2;
                       }
-                      if (charClass === "Guerreiro" && nextLevel >= 7) {
-                        bonusStats.superiorityDice = Math.min(maxSuperiorityDice + 1, 6);
-                        setSuperiorityDice(prev => Math.min(prev + 1, 6));
-                        setMaxSuperiorityDice(prev => Math.min(prev + 1, 6));
+                      if (charClass === "Guerreiro" && (nextLevel === 7 || nextLevel === 15)) {
+                        const targetSup = nextLevel >= 15 ? 6 : 5;
+                        bonusStats.superiorityDice = targetSup;
+                        setSuperiorityDice(targetSup);
+                        setMaxSuperiorityDice(targetSup);
+                      }
+                      if (charClass === "Bárbaro") {
+                        const nextRages = nextLevel >= 20 ? 99 : nextLevel >= 17 ? 6 : nextLevel >= 12 ? 5 : nextLevel >= 6 ? 4 : nextLevel >= 3 ? 3 : 2;
+                        bonusStats.rageSlots = nextRages;
+                        setRageSlots(nextRages);
+                        setMaxRageSlots(nextRages);
+                      }
+                      if (charClass === "Monge" && nextLevel >= 2) {
+                        bonusStats.kiPoints = nextLevel;
+                        setKiPoints(nextLevel);
+                        setMaxKiPoints(nextLevel);
+                      }
+                      if (charClass === "Feiticeiro" && nextLevel >= 2) {
+                        bonusStats.sorceryPoints = nextLevel;
+                        setSorceryPoints(nextLevel);
+                        setMaxSorceryPoints(nextLevel);
                       }
 
                       // Update spell slots
@@ -2540,12 +2909,64 @@ export default function CharacterSheetPage() {
         </div>
       )}
 
+      {/* Short Rest Hit Dice Modal */}
+      {showShortRestModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
+          <div className="relative w-full max-w-md rounded-3xl border border-emerald-500/30 p-6 shadow-2xl bg-surface-elevated space-y-4 text-left">
+            <button onClick={() => setShowShortRestModal(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white">
+              <X className="w-5 h-5" />
+            </button>
+            <div>
+              <h3 className="font-heading text-xl font-bold text-emerald-400">Descanso Curto — Dados de Vida</h3>
+              <p className="text-xs text-gray-400 mt-1">
+                Recursos de descanso curto foram restaurados. Você pode gastar Dados de Vida disponíveis para recuperar PV.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3 p-3 rounded-2xl border border-white/5 bg-black/30 text-center">
+              <div>
+                <span className="text-[10px] text-gray-500 uppercase font-bold block">Pontos de Vida</span>
+                <span className="text-xl font-heading font-black text-emerald-400">{hp} / {maxHp}</span>
+              </div>
+              <div>
+                <span className="text-[10px] text-gray-500 uppercase font-bold block">Dados de Vida (d{getHitDie()})</span>
+                <span className="text-xl font-heading font-black text-primary">{hitDice} / {maxHitDice}</span>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                disabled={hitDice <= 0 || hp >= maxHp}
+                onClick={() => {
+                  const die = getHitDie();
+                  const rollVal = Math.floor(Math.random() * die) + 1;
+                  const conMod = calcMod(stats.CON || 10);
+                  const minHeal = hasFeat(character, ["Durável", "Durable"]) ? Math.max(2, conMod * 2) : 1;
+                  const healed = Math.max(minHeal, rollVal + conMod);
+                  const nextHp = Math.min(maxHp, hp + healed);
+                  const nextHd = Math.max(0, hitDice - 1);
+                  setHp(nextHp);
+                  setHitDice(nextHd);
+                  saveCharacterChanges({ stats: { currentHp: nextHp, hitDice: nextHd } });
+                  setRollLog(p => [{ label: `Dado de Vida (Descanso Curto)`, result: rollVal, modifier: conMod, sides: die, total: healed, isCrit: false, isFail: false }, ...p]);
+                }}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs"
+              >
+                Gastar 1d{getHitDie()} {modStr(calcMod(stats.CON || 10))}
+              </Button>
+              <Button variant="ghost" onClick={() => setShowShortRestModal(false)} className="border border-white/10 text-xs text-gray-300">
+                Concluir
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Chatbot LLM */}
       {character && (
         <DndChatbot characterContext={
-          `Nome: ${character.name}\nRaça: ${character.race}\nClasse: ${character.char_class || character.class_name}\nNível: ${character.level}\n` +
-          `Força: ${character.stats?.for || 10}, Destreza: ${character.stats?.des || 10}, Constituição: ${character.stats?.con || 10}, ` +
-          `Inteligência: ${character.stats?.int || 10}, Sabedoria: ${character.stats?.sab || 10}, Carisma: ${character.stats?.car || 10}\n` +
+          `Nome: ${character.name}\nRaça: ${character.race}\nClasse: ${character.char_class || character.class_name}${character.subclass ? ` (${character.subclass})` : ""}\nNível: ${character.level} | PV: ${hp}/${maxHp} | CA: ${getArmorClass()}\n` +
+          `Força: ${stats.FOR ?? 10}, Destreza: ${stats.DES ?? 10}, Constituição: ${stats.CON ?? 10}, ` +
+          `Inteligência: ${stats.INT ?? 10}, Sabedoria: ${stats.SAB ?? 10}, Carisma: ${stats.CAR ?? 10}\n` +
+          `Perícias: ${(character.skills || []).join(", ")}\nMagias: ${(character.spells || []).join(", ")}\n` +
           `O chatbot deve responder de forma sucinta e usando essa ficha como contexto se o jogador perguntar algo sobre si mesmo.`
         } />
       )}

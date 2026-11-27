@@ -66,20 +66,57 @@ export default function CombatRestPanel({
 
   const handleShortRest = async () => {
     if (loading) return;
-    if (!window.confirm("Confirmar Descanso Curto?\n\nRecursos que recarregam em descanso curto serão restaurados.")) return;
 
     setLoading(true);
     try {
       const charClass = character?.char_class || character?.class_name || "Guerreiro";
-      const statsToSave: Record<string, number> = {};
+      const level = character?.level || 1;
+      const statsToSave: Record<string, any> = {};
+
       if (charClass === "Guerreiro") {
         setSuperiorityDice(maxSuperiorityDice);
         statsToSave.superiorityDice = maxSuperiorityDice;
-        statsToSave.actionSurgeUses = (character?.level || 1) >= 17 ? 2 : (character?.level || 1) >= 2 ? 1 : 0;
+        statsToSave.actionSurgeUses = level >= 17 ? 2 : level >= 2 ? 1 : 0;
+        statsToSave.secondWindUsed = false;
+        statsToSave.usedRunes = [];
+      } else if (charClass === "Monge" && level >= 2) {
+        setKiPoints(maxKiPoints);
+        statsToSave.kiPoints = maxKiPoints;
+      } else if (charClass === "Druida" && level >= 2) {
+        setWildShapes(maxWildShapes);
+        statsToSave.wildShapes = maxWildShapes;
+      } else if (charClass === "Clérigo" || charClass === "Paladino") {
+        setChannelDivinity(maxChannelDivinity);
+        statsToSave.channelDivinity = maxChannelDivinity;
+      } else if (charClass === "Bardo" && level >= 5) {
+        // Fonte de Inspiração (Bardo Nv 5+ recupera em descanso curto)
+        setBardicInspirations(maxBardicInspirations);
+        statsToSave.bardicInspirations = maxBardicInspirations;
+      } else if (charClass === "Bruxo") {
+        // Magia de Pacto recupera todos os espaços em Descanso Curto!
+        const pactSlots = getSpellSlotsByLevel(
+          level,
+          charClass,
+          character?.subclass || character?.stats?.subclass
+        );
+        const updatedSlots = Object.fromEntries(
+          Array.from({ length: 9 }, (_, i) => {
+            const circle = i + 1;
+            return [circle, { current: pactSlots[circle], max: pactSlots[circle] }];
+          })
+        );
+        setSpellSlots(updatedSlots);
+        Array.from({ length: 9 }, (_, i) => i + 1).forEach((circle) => {
+          statsToSave[`spellSlots${circle}`] = pactSlots[circle];
+        });
+        statsToSave.hexbladeCurseActive = false;
       }
-      await saveCharacterChanges({ stats: statsToSave });
+
+      if (Object.keys(statsToSave).length > 0) {
+        await saveCharacterChanges({ stats: statsToSave });
+      }
       setRollLog(previous => [{
-        label: "Descanso Curto Concluído",
+        label: "Descanso Curto Iniciado (Recursos de Descanso Curto restaurados)",
         result: 0,
         modifier: 0,
         sides: 0,
@@ -121,6 +158,8 @@ export default function CombatRestPanel({
         setSuperiorityDice(maxSuperiorityDice);
         statsToSave.superiorityDice = maxSuperiorityDice;
         statsToSave.actionSurgeUses = (character?.level || 1) >= 17 ? 2 : (character?.level || 1) >= 2 ? 1 : 0;
+        statsToSave.secondWindUsed = false;
+        statsToSave.usedRunes = [];
       } else if (charClass === "Bárbaro") {
         setRageSlots(maxRageSlots);
         statsToSave.rageSlots = maxRageSlots;

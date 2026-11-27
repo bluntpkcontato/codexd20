@@ -301,21 +301,23 @@ export const DND_EQUIPMENT_CATALOG = {
     { name: "Funda",           type: "Arma", bonus: 4,  weight: 0,  price: 0.1, desc: "1d4 contundente, Munição, À distância (9/36)" },
   ],
   weapons_martial_melee: [
-    { name: "Espada longa",    type: "Arma", bonus: 8,  weight: 3,  price: 15,  desc: "1d8 cortante, Versátil (1d10)" },
-    { name: "Espada curta",    type: "Arma", bonus: 6,  weight: 2,  price: 10,  desc: "1d6 perfurante, Finesse, Leve" },
-    { name: "Espada grande",   type: "Arma", bonus: 12, weight: 6,  price: 50,  desc: "2d6 cortante, Pesada, Duas mãos" },
-    { name: "Rapieira",        type: "Arma", bonus: 8,  weight: 2,  price: 25,  desc: "1d8 perfurante, Finesse" },
-    { name: "Machado de batalha",type:"Arma",bonus: 8,  weight: 4,  price: 10,  desc: "1d8 cortante, Versátil (1d10)" },
-    { name: "Machado grande",  type: "Arma", bonus: 12, weight: 7,  price: 30,  desc: "1d12 cortante, Pesada, Duas mãos" },
-    { name: "Martelo de guerra",type:"Arma", bonus: 8,  weight: 2,  price: 15,  desc: "1d8 contundente, Versátil (1d10)" },
-    { name: "Lança de cavalaria",type:"Arma",bonus: 12, weight: 6,  price: 10,  desc: "1d12 perfurante, Alcance, Pesada" },
-    { name: "Alabarda",        type: "Arma", bonus: 10, weight: 6,  price: 20,  desc: "1d10 cortante, Pesada, Alcance, Duas mãos" },
-    { name: "Mangual",         type: "Arma", bonus: 8,  weight: 2,  price: 10,  desc: "1d8 contundente" },
-    { name: "Tridente",        type: "Arma", bonus: 6,  weight: 4,  price: 5,   desc: "1d6 perfurante, Arremessável, Versátil (1d8)" },
+    { name: "Espada longa",      type: "Arma", bonus: 8,  weight: 3,  price: 15,  desc: "1d8 cortante, Versátil (1d10)" },
+    { name: "Espada curta",      type: "Arma", bonus: 6,  weight: 2,  price: 10,  desc: "1d6 perfurante, Finesse, Leve" },
+    { name: "Cimitarra",         type: "Arma", bonus: 6,  weight: 3,  price: 25,  desc: "1d6 cortante, Finesse, Leve" },
+    { name: "Chicote",           type: "Arma", bonus: 4,  weight: 3,  price: 2,   desc: "1d4 cortante, Finesse, Alcance" },
+    { name: "Espada grande",     type: "Arma", bonus: 12, dice: "2d6", weight: 6, price: 50, desc: "2d6 cortante, Pesada, Duas mãos" },
+    { name: "Malho (Maul)",      type: "Arma", bonus: 12, dice: "2d6", weight: 10,price: 10, desc: "2d6 contundente, Pesada, Duas mãos" },
+    { name: "Rapieira",          type: "Arma", bonus: 8,  weight: 2,  price: 25,  desc: "1d8 perfurante, Finesse" },
+    { name: "Machado de batalha",type: "Arma", bonus: 8,  weight: 4,  price: 10,  desc: "1d8 cortante, Versátil (1d10)" },
+    { name: "Machado grande",    type: "Arma", bonus: 12, weight: 7,  price: 30,  desc: "1d12 cortante, Pesada, Duas mãos" },
+    { name: "Martelo de guerra", type: "Arma", bonus: 8,  weight: 2,  price: 15,  desc: "1d8 contundente, Versátil (1d10)" },
+    { name: "Lança de cavalaria",type: "Arma", bonus: 12, weight: 6,  price: 10,  desc: "1d12 perfurante, Alcance, Pesada" },
+    { name: "Alabarda",          type: "Arma", bonus: 10, weight: 6,  price: 20,  desc: "1d10 cortante, Pesada, Alcance, Duas mãos" },
+    { name: "Mangual",           type: "Arma", bonus: 8,  weight: 2,  price: 10,  desc: "1d8 contundente" },
+    { name: "Tridente",          type: "Arma", bonus: 6,  weight: 4,  price: 5,   desc: "1d6 perfurante, Arremessável, Versátil (1d8)" },
   ],
   weapons_martial_ranged: [
     { name: "Arco longo",      type: "Arma", bonus: 8,  weight: 2,  price: 50,  desc: "1d8 perfurante, Munição, À distância (45/180), Pesada, Duas mãos" },
-    { name: "Besta leve",      type: "Arma", bonus: 8,  weight: 5,  price: 25,  desc: "1d8 perfurante, Munição, À distância (24/96), Recarga, Duas mãos" },
     { name: "Besta pesada",    type: "Arma", bonus: 10, weight: 18, price: 50,  desc: "1d10 perfurante, Munição, À distância (30/120), Pesada, Recarga, Duas mãos" },
   ],
   armor: [
@@ -902,4 +904,445 @@ export function getFixedRacialSpells(
 
   return Array.from(new Set(spells)).filter(spell => characterLevel >= getMinimumLevel(spell));
 }
+
+export function getCharacterFeatNames(character: any): string[] {
+  const rawList = [
+    ...(Array.isArray(character?.feats) ? character.feats : []),
+    ...(Array.isArray(character?.stats?.feats) ? character.stats.feats : []),
+  ];
+  const names: string[] = [];
+  for (const entry of rawList) {
+    if (typeof entry === "string" && entry.trim()) {
+      names.push(entry.trim());
+    } else if (entry && typeof entry === "object" && typeof entry.name === "string" && entry.name.trim()) {
+      names.push(entry.name.trim());
+    }
+  }
+  return Array.from(new Set(names));
+}
+
+export function hasFeat(character: any, featQuery: string | string[]): boolean {
+  const queries = (Array.isArray(featQuery) ? featQuery : [featQuery])
+    .map((q) => normalizeString(q))
+    .filter(Boolean);
+  if (queries.length === 0) return false;
+  const featNames = getCharacterFeatNames(character).map((n) => normalizeString(n));
+  return featNames.some((fn) => queries.some((q) => fn === q || fn.includes(q)));
+}
+
+export function calculateBonusHpPerLevel(character: any): number {
+  if (!character) return 0;
+  let perLevel = 0;
+  const raceAndSub = normalizeString(`${character.race || ""} ${character.subrace || ""}`);
+  if (raceAndSub.includes("colina") || raceAndSub.includes("hill dwarf")) {
+    perLevel += 1;
+  }
+  const normClass = normalizeString(character.char_class || character.class_name);
+  const normSub = normalizeString(character.subclass);
+  if ((normClass === "feiticeiro" || normClass === "sorcerer") && normSub.includes("dracon")) {
+    perLevel += 1;
+  }
+  if (hasFeat(character, ["Grande Saúde", "Robusto", "Tough"])) {
+    perLevel += 2;
+  }
+  return perLevel;
+}
+
+export interface ParsedWeaponSpec {
+  diceCount: number;
+  diceSides: number;
+  label: string;
+  isRanged: boolean;
+  isFinesse: boolean;
+  isTwoHanded: boolean;
+  isHeavy: boolean;
+  isMonkWeapon: boolean;
+}
+
+export function parseWeaponDamageSpec(
+  weapon: any,
+  charClass?: string,
+  level: number = 1
+): ParsedWeaponSpec {
+  const n = normalizeString(weapon?.name);
+  const d = normalizeString(weapon?.desc);
+
+  const isFinesse =
+    d.includes("finesse") ||
+    d.includes("acuidade") ||
+    ["adaga", "rapieira", "espada curta", "cimitarra", "chicote", "dardo"].some((k) => n.includes(k));
+
+  const isRanged =
+    d.includes("municao") ||
+    d.includes("a distancia") ||
+    ["arco", "besta", "funda", "fronda", "zarabatana", "dardo"].some((k) => n.includes(k));
+
+  const isTwoHanded =
+    d.includes("duas maos") ||
+    [
+      "espada grande",
+      "greatsword",
+      "machado grande",
+      "greataxe",
+      "malho",
+      "maul",
+      "alabarda",
+      "glaive",
+      "pique",
+      "arco longo",
+      "arco curto",
+      "besta leve",
+      "besta pesada",
+    ].some((k) => n.includes(k));
+
+  const isHeavy =
+    d.includes("pesada") ||
+    [
+      "espada grande",
+      "greatsword",
+      "machado grande",
+      "greataxe",
+      "malho",
+      "maul",
+      "alabarda",
+      "lanca de cavalaria",
+      "arco longo",
+      "besta pesada",
+    ].some((k) => n.includes(k));
+
+  const isMonkWeapon =
+    !isRanged &&
+    !isHeavy &&
+    !isTwoHanded &&
+    (n.includes("espada curta") ||
+      [
+        "clava",
+        "adaga",
+        "bordao",
+        "cajado",
+        "foice",
+        "lanca",
+        "machado de mao",
+        "machadinha",
+        "maca",
+        "martelo leve",
+        "porrete",
+        "azagaia",
+        "javelin",
+      ].some((k) => n.includes(k)));
+
+  let diceCount = 1;
+  let diceSides = Number(weapon?.bonus) > 0 ? Number(weapon.bonus) : 0;
+
+  const rawDiceSource = `${weapon?.dice || ""} ${weapon?.desc || ""} ${weapon?.name || ""}`;
+  const diceMatch = rawDiceSource.match(/(\d+)\s*d\s*(\d+)/i);
+
+  if (diceMatch) {
+    diceCount = Math.max(1, parseInt(diceMatch[1], 10));
+    diceSides = Math.max(1, parseInt(diceMatch[2], 10));
+  } else if (n.includes("espada grande") || n.includes("greatsword") || n.includes("malho") || n.includes("maul")) {
+    diceCount = 2;
+    diceSides = 6;
+  } else if (diceSides <= 0) {
+    if (n.includes("adaga") || n.includes("dardo") || n.includes("funda") || n.includes("clava") || n.includes("martelo leve") || n.includes("chicote")) {
+      diceSides = 4;
+    } else if (n.includes("machado grande") || n.includes("lanca de cavalaria")) {
+      diceSides = 12;
+    } else if (n.includes("alabarda") || n.includes("besta pesada")) {
+      diceSides = 10;
+    } else if (n.includes("espada longa") || n.includes("rapieira") || n.includes("arco longo") || n.includes("besta leve") || n.includes("machado de batalha") || n.includes("martelo de guerra") || n.includes("mangual")) {
+      diceSides = 8;
+    } else {
+      diceSides = 6;
+    }
+  }
+
+  const normClass = normalizeString(charClass);
+  if ((normClass === "monge" || normClass === "monk") && isMonkWeapon && diceCount === 1) {
+    const monkDie = getUnarmedDamageDie(charClass || "Monge", level);
+    if (monkDie > diceSides) {
+      diceSides = monkDie;
+    }
+  }
+
+  return {
+    diceCount,
+    diceSides,
+    label: `${diceCount}d${diceSides}`,
+    isRanged,
+    isFinesse,
+    isTwoHanded,
+    isHeavy,
+    isMonkWeapon,
+  };
+}
+
+export function getBarbarianRageBonus(level: number = 1): number {
+  if (level >= 16) return 4;
+  if (level >= 9) return 3;
+  return 2;
+}
+
+export interface WeaponCombatStats {
+  spec: ParsedWeaponSpec;
+  abilityUsed: "FOR" | "DES" | "INT" | "CAR";
+  abilityMod: number;
+  profBonus: number;
+  archeryBonus: number;
+  rageBonus: number;
+  duelingBonus: number;
+  hitBonus: number;
+  damageBonus: number;
+}
+
+export function computeWeaponCombatStats(
+  weapon: any,
+  character: any,
+  inventoryList?: any[],
+  isRaging: boolean = false
+): WeaponCombatStats {
+  const charClass = character?.char_class || character?.class_name || "Guerreiro";
+  const normClass = normalizeString(charClass);
+  const normSub = normalizeString(character?.subclass || character?.stats?.subclass);
+  const level = character?.level || 1;
+  const stats = normalizeStats(character?.stats);
+  const profBonus = calculateProficiencyBonus(level);
+  const inv = inventoryList || character?.inventory || [];
+
+  const spec = parseWeaponDamageSpec(weapon, charClass, level);
+  const strMod = calculateModifier(stats.FOR);
+  const dexMod = calculateModifier(stats.DES);
+  const intMod = calculateModifier(stats.INT);
+  const chaMod = calculateModifier(stats.CAR);
+
+  const isMonk = normClass === "monge" || normClass === "monk";
+
+  let abilityUsed: "FOR" | "DES" | "INT" | "CAR" = "FOR";
+  let abilityMod = strMod;
+
+  if (spec.isRanged && !spec.isFinesse) {
+    abilityUsed = "DES";
+    abilityMod = dexMod;
+  } else if (spec.isFinesse || (isMonk && spec.isMonkWeapon)) {
+    if (dexMod > strMod) {
+      abilityUsed = "DES";
+      abilityMod = dexMod;
+    } else {
+      abilityUsed = "FOR";
+      abilityMod = strMod;
+    }
+  }
+
+  // Hexblade: Guerreiro Hex (CAR em armas sem duas mãos, ou qualquer arma com Pacto da Lâmina)
+  const pactBoon = normalizeString(character?.stats?.pactBoon);
+  if (
+    (normClass === "bruxo" || normClass === "warlock") &&
+    (normSub.includes("lamina maldita") || normSub.includes("hexblade")) &&
+    (!spec.isTwoHanded || pactBoon.includes("lamina") || pactBoon.includes("blade")) &&
+    chaMod > abilityMod
+  ) {
+    abilityUsed = "CAR";
+    abilityMod = chaMod;
+  }
+
+  // Artífice Ferreiro de Batalha (Battle Smith nv 3+): INT nas armas
+  if (
+    (normClass === "artifice" || normClass === "artificer") &&
+    level >= 3 &&
+    (normSub.includes("ferreiro") || normSub.includes("battle smith")) &&
+    intMod > abilityMod
+  ) {
+    abilityUsed = "INT";
+    abilityMod = intMod;
+  }
+
+  const fightingStyle = String(character?.fighting_style || character?.stats?.fightingStyle || "");
+  const normStyle = normalizeString(fightingStyle);
+  const hasArchery = normStyle.includes("arquearia") || normStyle.includes("archery");
+  const hasDueling = normStyle.includes("duelo") || normStyle.includes("dueling");
+
+  const archeryBonus = spec.isRanged && hasArchery ? 2 : 0;
+
+  // Duelo (+2 dano): apenas corpo-a-corpo de uma mão e nenhuma outra arma equipada
+  const equippedWeapons = inv.filter((i: any) => i.type === "Arma" && i.equipped);
+  const equippedMelee = equippedWeapons.filter(
+    (w: any) => !parseWeaponDamageSpec(w, charClass, level).isRanged
+  );
+  const isPairedWeapon = /\(x2\)/i.test(weapon?.name || "");
+  const duelingBonus =
+    hasDueling && !spec.isRanged && !spec.isTwoHanded && !isPairedWeapon && equippedMelee.length <= 1
+      ? 2
+      : 0;
+
+  // Fúria Bárbara: aplica-se apenas em ataques corpo-a-corpo usando Força
+  const isBarbarian = normClass === "barbaro" || normClass === "barbarian";
+  const rageBonus =
+    isRaging && isBarbarian && !spec.isRanged && abilityUsed === "FOR"
+      ? getBarbarianRageBonus(level)
+      : 0;
+
+  return {
+    spec,
+    abilityUsed,
+    abilityMod,
+    profBonus,
+    archeryBonus,
+    rageBonus,
+    duelingBonus,
+    hitBonus: abilityMod + profBonus + archeryBonus,
+    damageBonus: abilityMod + rageBonus + duelingBonus,
+  };
+}
+
+const ARTIFICER_SPELL_IDS = new Set([
+  // Truques (0)
+  "acid-splash", "dancing-lights", "fire-bolt", "guidance", "light", "mage-hand",
+  "mending", "message", "poison-spray", "prestidigitation", "ray-of-frost",
+  "resistance", "shocking-grasp", "spare-the-dying",
+  // 1º Círculo
+  "alarm", "cure-wounds", "detect-magic", "disguise-self", "expeditious-retreat",
+  "faerie-fire", "false-life", "feather-fall", "grease", "identify", "jump",
+  "longstrider", "purify-food-and-drink", "sanctuary",
+  // 2º Círculo
+  "aid", "alter-self", "arcane-lock", "blur", "continual-flame", "darkvision",
+  "enhance-ability", "enlarge-reduce", "heat-metal", "invisibility", "lesser-restoration",
+  "levitate", "magic-mouth", "magic-weapon", "protection-from-poison", "rope-trick",
+  "see-invisibility", "spider-climb", "web",
+  // 3º Círculo
+  "blink", "create-food-and-water", "dispel-magic", "fly", "glyph-of-warding",
+  "haste", "protection-from-energy", "revivify", "water-breathing", "water-walk",
+  // 4º Círculo
+  "arcane-eye", "fabricate", "freedom-of-movement", "secret-chest", "leomunds-secret-chest",
+  "faithful-hound", "mordenkainens-faithful-hound", "private-sanctum", "mordenkainens-private-sanctum",
+  "resilient-sphere", "otilukes-resilient-sphere", "stone-shape", "stoneskin",
+  // 5º Círculo
+  "animate-objects", "creation", "greater-restoration", "wall-of-stone",
+]);
+
+export function spellMatchesClass(spell: any, className?: string, subclass?: string): boolean {
+  if (!spell || !className) return true;
+  const normClass = normalizeString(className);
+  const normSub = normalizeString(subclass);
+  const classes: string[] = Array.isArray(spell.classes) ? spell.classes : [];
+
+  if (normClass === "artifice" || normClass === "artificer") {
+    return classes.includes("Artífice") || ARTIFICER_SPELL_IDS.has(String(spell.id || "").toLowerCase());
+  }
+
+  // Cavaleiro Arcano e Trapaceiro Arcano conjuram da lista de Mago
+  if (
+    (normClass === "guerreiro" || normClass === "fighter" || normClass === "ladino" || normClass === "rogue") &&
+    (normSub.includes("arcano") || normSub.includes("eldritch") || normSub.includes("trickster"))
+  ) {
+    return classes.includes("Mago");
+  }
+
+  return classes.some((c) => normalizeString(c) === normClass);
+}
+
+const ALL_DND_SKILL_NAMES = [
+  "Acrobacia", "Adestrar Animais", "Arcanismo", "Atletismo", "Atuação", "Enganação",
+  "Furtividade", "História", "Intimidação", "Intuição", "Investigação", "Medicina",
+  "Natureza", "Percepção", "Persuasão", "Prestidigitação", "Religião", "Sobrevivência",
+];
+
+export interface RacialSkillRules {
+  fixedSkills: string[];
+  choiceCount: number;
+  choicePool: string[];
+  grantsOriginFeat: boolean;
+}
+
+export function getRacialSkillRules(raceName?: string, subraceId?: string): RacialSkillRules {
+  const r = normalizeString(raceName);
+  const sid = normalizeString(subraceId);
+
+  if (sid === "humano_variante") {
+    return { fixedSkills: [], choiceCount: 1, choicePool: ALL_DND_SKILL_NAMES, grantsOriginFeat: true };
+  }
+  if (r === "meio-elfo" || r === "meio_elfo") {
+    return { fixedSkills: [], choiceCount: 2, choicePool: ALL_DND_SKILL_NAMES, grantsOriginFeat: false };
+  }
+  if (r === "elfo") {
+    return { fixedSkills: ["Percepção"], choiceCount: 0, choicePool: [], grantsOriginFeat: false };
+  }
+  if (r === "meio-orc" || r === "meio_orc" || r === "orc") {
+    return { fixedSkills: ["Intimidação"], choiceCount: 0, choicePool: [], grantsOriginFeat: false };
+  }
+  if (r === "golias") {
+    return { fixedSkills: ["Atletismo"], choiceCount: 0, choicePool: [], grantsOriginFeat: false };
+  }
+  if (r === "tabaxi") {
+    return { fixedSkills: ["Percepção", "Furtividade"], choiceCount: 0, choicePool: [], grantsOriginFeat: false };
+  }
+  if (r === "harengon") {
+    return { fixedSkills: ["Percepção"], choiceCount: 0, choicePool: [], grantsOriginFeat: false };
+  }
+  if (r === "owlin") {
+    return { fixedSkills: ["Furtividade"], choiceCount: 0, choicePool: [], grantsOriginFeat: false };
+  }
+  if (r === "satiro" || r === "satyr") {
+    return { fixedSkills: ["Atuação", "Persuasão"], choiceCount: 0, choicePool: [], grantsOriginFeat: false };
+  }
+  if (r === "bugbear") {
+    return { fixedSkills: ["Furtividade"], choiceCount: 0, choicePool: [], grantsOriginFeat: false };
+  }
+  if (r === "minotauro") {
+    return { fixedSkills: ["Intimidação"], choiceCount: 0, choicePool: [], grantsOriginFeat: false };
+  }
+  if (r === "warforged") {
+    return { fixedSkills: [], choiceCount: 1, choicePool: ALL_DND_SKILL_NAMES, grantsOriginFeat: false };
+  }
+  if (r === "kenku" || r === "reborn" || r === "dhampir") {
+    return { fixedSkills: [], choiceCount: 2, choicePool: ALL_DND_SKILL_NAMES, grantsOriginFeat: false };
+  }
+  if (r === "changeling") {
+    return {
+      fixedSkills: [],
+      choiceCount: 2,
+      choicePool: ["Atuação", "Enganação", "Intimidação", "Intuição", "Persuasão"],
+      grantsOriginFeat: false,
+    };
+  }
+  if (r === "centauro") {
+    return {
+      fixedSkills: [],
+      choiceCount: 1,
+      choicePool: ["Adestrar Animais", "Medicina", "Natureza", "Sobrevivência"],
+      grantsOriginFeat: false,
+    };
+  }
+  if (r === "leonin") {
+    return {
+      fixedSkills: [],
+      choiceCount: 1,
+      choicePool: ["Atletismo", "Intimidação", "Percepção", "Sobrevivência"],
+      grantsOriginFeat: false,
+    };
+  }
+  if (r === "tortle") {
+    return {
+      fixedSkills: [],
+      choiceCount: 1,
+      choicePool: ["Adestrar Animais", "Intuição", "Medicina", "Natureza", "Percepção", "Sobrevivência"],
+      grantsOriginFeat: false,
+    };
+  }
+  if (r === "shifter") {
+    return {
+      fixedSkills: [],
+      choiceCount: 1,
+      choicePool:
+        sid === "shifter_caminhante"
+          ? ["Acrobacia", "Atletismo"]
+          : ["Acrobacia", "Atletismo", "Intimidação", "Percepção", "Sobrevivência"],
+      grantsOriginFeat: false,
+    };
+  }
+
+  return { fixedSkills: [], choiceCount: 0, choicePool: [], grantsOriginFeat: false };
+}
+
+
+
 

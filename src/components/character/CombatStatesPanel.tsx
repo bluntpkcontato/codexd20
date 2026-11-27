@@ -4,7 +4,8 @@ import React from "react";
 import { Sparkles, Activity } from "lucide-react";
 import { 
   DND_TOTEMS, DND_BEAST_WEAPONS, DND_GIANT_ELEMENTS, 
-  DND_STARRY_FORMS, DND_ARMORER_MODELS, DND_ARTILLERIST_CANNONS 
+  DND_STARRY_FORMS, DND_ARMORER_MODELS, DND_ARTILLERIST_CANNONS,
+  getBarbarianRageBonus
 } from "@/utils/dndMath";
 
 interface CombatStatesPanelProps {
@@ -72,23 +73,26 @@ export default function CombatStatesPanel({
     }
   };
 
+  const rageBonusVal = getBarbarianRageBonus(level);
+
   const handleBeastAttack = () => {
     const forMod = Math.floor(((stats?.FOR || 10) - 10) / 2);
     const isClaw = (character?.stats?.beastWeapon || "").toLowerCase().includes("garra");
     const die = isClaw ? 6 : 8;
     const dmg = Math.floor(Math.random() * die) + 1;
-    const totalDmg = dmg + forMod + 2; // +2 from rage damage
+    const appliedRage = isRaging ? rageBonusVal : 0;
+    const totalDmg = dmg + forMod + appliedRage;
 
     setRollLog(p => [
       {
         label: `Ataque Bestial (${character.stats.beastWeapon})`,
         result: dmg,
-        modifier: forMod + 2,
+        modifier: forMod + appliedRage,
         sides: die,
         total: totalDmg,
         isCrit: false,
         isFail: false,
-        breakdown: `${dmg} + ${forMod} for + 2 fúria`,
+        breakdown: `${dmg} + ${forMod} for${appliedRage ? ` + ${appliedRage} fúria` : ""}`,
       },
       ...p,
     ]);
@@ -139,7 +143,7 @@ export default function CombatStatesPanel({
             </div>
 
             <div className="flex flex-wrap gap-2 items-center justify-between border-t border-white/5 pt-3">
-              <span className="text-[10px] text-gray-400 font-bold uppercase">Dano de Fúria: +2</span>
+              <span className="text-[10px] text-gray-400 font-bold uppercase">Dano de Fúria: +{rageBonusVal} (corpo a corpo c/ FOR)</span>
               <button
                 onClick={handleToggleRage}
                 aria-pressed={isRaging}
