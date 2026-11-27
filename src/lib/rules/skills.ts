@@ -13,6 +13,7 @@ export const SKILL_ATTRIBUTE_MAP: Record<string, string> = {
   "Intimidação":      "CAR",
   "Intuição":         "SAB",
   "Investigação":     "INT",
+  "Adestrar Animais": "SAB",
   "Lidar com Animais":"SAB",
   "Medicina":         "SAB",
   "Natureza":         "INT",
@@ -45,8 +46,13 @@ export function calculateSkillBonus(character: any, skillKey: string, extraBonus
   const charSkills: string[] = character?.stats?.proficiencies || character?.skills || character?.proficient_skills || [];
   const expertiseSkills: string[] = character?.stats?.expertise || character?.stats?.expertises || character?.expertise || character?.expertises || [];
   
-  const isProficient = charSkills.some(s => s.toLowerCase() === skillKey.toLowerCase());
-  const hasExpertise = expertiseSkills.some(s => s.toLowerCase() === skillKey.toLowerCase());
+  const skillAliases =
+    skillKey.toLowerCase() === "adestrar animais" || skillKey.toLowerCase() === "lidar com animais"
+      ? ["adestrar animais", "lidar com animais"]
+      : [skillKey.toLowerCase()];
+
+  const isProficient = charSkills.some(s => skillAliases.includes(s.toLowerCase()));
+  const hasExpertise = expertiseSkills.some(s => skillAliases.includes(s.toLowerCase()));
   const profBonus = getProficiencyBonus(character?.level || 1);
   
   let mod = baseMod + extraBonus;
@@ -54,6 +60,14 @@ export function calculateSkillBonus(character: any, skillKey: string, extraBonus
     mod += profBonus * 2;
   } else if (isProficient) {
     mod += profBonus;
+  } else {
+    // Eagle Eye: Jack of All Trades (Bardo nv 2+)
+    const charClass = (character?.char_class || character?.class_name || "").trim().toLowerCase();
+    const isBard = charClass === "bardo" || charClass === "bard";
+    const level = character?.level || 1;
+    if (isBard && level >= 2) {
+      mod += Math.floor(profBonus / 2);
+    }
   }
   
   return {

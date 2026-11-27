@@ -19,7 +19,7 @@ export const fighterLvl1 = {
   skills: ["Atletismo"],
   saving_throws: ["FOR", "CON"],
   inventory: [
-    { name: "Cota de malha", type: "Armadura", bonus: 14, equipped: true },
+    { name: "Cota de malha", type: "Armadura", bonus: 16, category: "armadura_pesada", equipped: true },
     { name: "Escudo", type: "Escudo", bonus: 2, equipped: true }
   ]
 };
@@ -108,7 +108,7 @@ export const fighterLvl5 = {
   skills: ["Atletismo"],
   saving_throws: ["FOR", "CON"],
   inventory: [
-    { name: "Cota de malha", type: "Armadura", bonus: 14, equipped: true }
+    { name: "Cota de malha", type: "Armadura", bonus: 16, category: "armadura_pesada", equipped: true }
   ]
 };
 
@@ -118,9 +118,9 @@ export function runFixturesTests() {
 
   function assert(name: string, actual: any, expected: any) {
     if (actual === expected) {
-      results.push(`✅ PASS: ${name} (Expected: ${expected}, Actual: ${actual})`);
+      results.push(` PASS: ${name} (Expected: ${expected}, Actual: ${actual})`);
     } else {
-      results.push(`❌ FAIL: ${name} (Expected: ${expected}, Actual: ${actual})`);
+      results.push(` FAIL: ${name} (Expected: ${expected}, Actual: ${actual})`);
       failed = true;
     }
   }
@@ -141,7 +141,7 @@ export function runFixturesTests() {
   assert("Guerreiro Lvl 1 - Bonus Atletismo", calculateSkillBonus(fighterLvl1, "Atletismo").total, 5); // 3 (FOR) + 2 (Prof)
   assert("Guerreiro Lvl 1 - TR FOR", calculateSavingThrowBonus(fighterLvl1, "FOR").total, 5); // 3 (FOR) + 2 (Prof)
   assert("Guerreiro Lvl 1 - Initiative", calculateInitiative(fighterLvl1), 1); // 1 (DES)
-  assert("Guerreiro Lvl 1 - AC", calculateArmorClass(fighterLvl1, fighterLvl1.inventory), 17); // Chain mail (14) + Dex (1) + Shield (2)
+  assert("Guerreiro Lvl 1 - AC", calculateArmorClass(fighterLvl1, fighterLvl1.inventory), 18); // Chain mail (16) + Shield (2)
   assert("Guerreiro Lvl 1 - Unarmed Strike Damage", calculateUnarmedStrikeDamage(fighterLvl1).fixed, 4); // 1 + 3 (FOR)
 
   // 4. Rogue Level 1 Expertise tests
@@ -155,7 +155,7 @@ export function runFixturesTests() {
   // 6. Warrior Level 5 tests
   assert("Guerreiro Lvl 5 - Bonus Atletismo", calculateSkillBonus(fighterLvl5, "Atletismo").total, 7); // 4 (FOR) + 3 (Prof)
   assert("Guerreiro Lvl 5 - TR CON", calculateSavingThrowBonus(fighterLvl5, "CON").total, 5); // 2 (CON) + 3 (Prof)
-  assert("Guerreiro Lvl 5 - AC (Sem escudo)", calculateArmorClass(fighterLvl5, fighterLvl5.inventory), 15); // Chain mail (14) + Dex (1)
+  assert("Guerreiro Lvl 5 - AC (Sem escudo)", calculateArmorClass(fighterLvl5, fighterLvl5.inventory), 16); // Chain mail (16)
 
   return { results, failed };
 }

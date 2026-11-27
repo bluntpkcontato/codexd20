@@ -5,7 +5,7 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 
 if (!supabaseUrl || !supabaseAnonKey) {
-  console.warn("⚠️ Supabase URL ou Anon Key ausentes. Usando fallback Mock/LocalStorage.");
+  console.warn(" Supabase URL ou Anon Key ausentes. Usando fallback Mock/LocalStorage.");
 }
 
 // Helper to get local user
@@ -19,7 +19,14 @@ const getLocalUser = () => {
 const mockSupabase = {
   auth: {
     getUser: async () => ({ data: { user: getLocalUser() }, error: null }),
-    getSession: async () => ({ data: { session: getLocalUser() ? { user: getLocalUser() } : null }, error: null }),
+    getSession: async () => ({
+      data: {
+        session: getLocalUser()
+          ? { user: getLocalUser(), access_token: 'codex-local-mock-token' }
+          : null,
+      },
+      error: null,
+    }),
     signInWithPassword: async ({ email }: { email: string }) => {
       const user = { id: 'mock-id-123', email, user_metadata: { username: email.split('@')[0] } };
       localStorage.setItem('codex_mock_user', JSON.stringify(user));
@@ -45,7 +52,8 @@ const mockSupabase = {
       select: () => {
         const qb: any = {
           _single: false,
-          eq: (col: string, val: any) => qb,
+          _filters: [] as {col: string, val: any}[],
+          eq: (col: string, val: any) => { qb._filters.push({ col, val }); return qb; },
           in: (col: string, val: any) => qb,
           order: (col: string, options?: any) => qb,
           limit: (val: number) => qb,
@@ -53,8 +61,11 @@ const mockSupabase = {
           single: () => { qb._single = true; return qb; },
           then: (resolve: any) => {
             if (typeof window !== 'undefined') {
-              const data = JSON.parse(localStorage.getItem(`codex_mock_${table}`) || '[]');
-              resolve({ data: qb._single ? data[0] : data, error: null });
+              let data = JSON.parse(localStorage.getItem(`codex_mock_${table}`) || '[]');
+              qb._filters.forEach((f: any) => {
+                data = data.filter((item: any) => item[f.col] === f.val);
+              });
+              resolve({ data: qb._single ? (data.length > 0 ? data[0] : null) : data, error: null });
             } else {
               resolve({ data: qb._single ? null : [], error: null });
             }
@@ -62,24 +73,36 @@ const mockSupabase = {
         };
         return qb;
       },
-      insert: (rows: any[]) => ({
-        select: () => ({ single: () => ({
-          then: (cb: any) => {
-            if (typeof window === 'undefined') return cb({ data: null, error: null });
-            const list = JSON.parse(localStorage.getItem(`codex_mock_${table}`) || '[]');
-            const newItem = { id: `local-${Math.random()}`, ...rows[0] };
-            localStorage.setItem(`codex_mock_${table}`, JSON.stringify([...list, newItem]));
-            cb({ data: newItem, error: null });
+      insert: (rows: any[]) => {
+        const execute = (single: boolean) => {
+          if (typeof window === 'undefined') {
+            return Promise.resolve({ data: single ? null : [], error: null });
           }
-        })}),
-        then: (cb: any) => {
-          if (typeof window === 'undefined') return cb({ data: [], error: null });
+
           const list = JSON.parse(localStorage.getItem(`codex_mock_${table}`) || '[]');
-          const newItems = rows.map(r => ({ id: `local-${Math.random()}`, ...r }));
+          const newItems = rows.map(row => ({
+            id: `local-${crypto.randomUUID()}`,
+            ...row,
+          }));
           localStorage.setItem(`codex_mock_${table}`, JSON.stringify([...list, ...newItems]));
-          cb({ data: newItems, error: null });
-        }
-      }),
+          return Promise.resolve({
+            data: single ? (newItems[0] ?? null) : newItems,
+            error: null,
+          });
+        };
+
+        const selected = {
+          then: (resolve: any, reject?: any) => execute(false).then(resolve, reject),
+          single: () => ({
+            then: (resolve: any, reject?: any) => execute(true).then(resolve, reject),
+          }),
+        };
+
+        return {
+          select: () => selected,
+          then: (resolve: any, reject?: any) => execute(false).then(resolve, reject),
+        };
+      },
       update: (data: any) => ({
         eq: (col: string, val: any) => ({
           then: (cb: any) => {
@@ -124,9 +147,26 @@ const mockSupabase = {
   }
 };
 
-// Em desenvolvimento local, usar mock para evitar problemas de auth
-const isLocalDev = typeof window !== 'undefined' && window.location.hostname === 'localhost';
+// Em desenvolvimento local (localhost), usar mock por padrão salvo se NEXT_PUBLIC_USE_REAL_SUPABASE=true
+const isBrowserLocalhost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
 
-export const supabase = (supabaseUrl && supabaseAnonKey && !isLocalDev)
+export const isLocalMockAuth =
+  !supabaseUrl ||
+  !supabaseAnonKey ||
+  process.env.NEXT_PUBLIC_USE_MOCK_SUPABASE === 'true' ||
+  (isBrowserLocalhost && process.env.NEXT_PUBLIC_USE_REAL_SUPABASE !== 'true');
+
+export const supabase = !isLocalMockAuth
   ? createClient(supabaseUrl, supabaseAnonKey)
-  : mockSupabase as any;
+  : (mockSupabase as any);
+
+export async function getApiAuthHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  const accessToken = data?.session?.access_token;
+  if (accessToken === 'codex-local-mock-token') {
+    return { 'X-Codex-Local-Mock': '1' };
+  }
+  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+}

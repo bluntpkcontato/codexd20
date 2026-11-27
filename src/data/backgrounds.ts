@@ -26,7 +26,7 @@ export const BACKGROUNDS: Background[] = [
     desc: "Você passou a vida inteira servindo em um templo, realizando ritos sagrados em honra a uma divindade ou panteão. Você atua como um canal direto entre o mundo divino e os mortais.",
     skills: ["Intuição", "Religião"],
     languages: ["+2 idiomas de sua escolha"],
-    equipment: ["Símbolo sagrado", "Livro de orações", "Incenso (5 barras)", "Vestes cerimoniais", "15 PO"],
+    equipment: ["Símbolo sagrado", "Livro de orações", "Incenso (5 varetas)", "Vestes", "Roupas comuns", "15 PO"],
     featureName: "Abrigo dos Fiéis",
     featureDesc: "Como um clérigo de seu templo, você e seus companheiros aventureiros podem esperar receber cura gratuita e cuidados médicos básicos em qualquer templo, santuário ou presença de sua fé. Além disso, aqueles que compartilham sua religião proverão abrigo modesto para você (mas não para todo o seu grupo)."
   },
@@ -36,9 +36,8 @@ export const BACKGROUNDS: Background[] = [
     quote: "O som das trombetas e a poeira das marchas forjadas moldaram minha alma para o inevitável conflito.",
     desc: "A guerra corre em suas veias. Você passou sua juventude marchando por Faerûn, treinado sob rígida disciplina e calejado por inúmeros campos de batalha. Você sabe comandar e sabe obedecer.",
     skills: ["Atletismo", "Intimidação"],
-    tools: ["Conjunto de dados"],
-    vehicles: ["Veículos terrestres"],
-    equipment: ["Insígnia militar de patente", "Um troféu de guerra (ex: estandarte rasgado, dente quebrado)", "Mochila comum", "10 PO"],
+    tools: ["Conjunto de dados ou veículos terrestres (escolha um)"],
+    equipment: ["Insígnia militar de patente", "Troféu de guerra", "Roupas comuns", "Bolsa", "10 PO"],
     featureName: "Patente Militar",
     featureDesc: "Você possui uma patente militar da sua época de serviço. Soldados leais ao seu antigo exército ainda reconhecem sua autoridade, o tratam com respeito e garantem acesso rápido a postos militares e caravanas de suprimentos de suas antigas fileiras."
   },
@@ -49,7 +48,7 @@ export const BACKGROUNDS: Background[] = [
     desc: "Você sempre sobreviveu operando à margem das leis. A honestidade é um luxo que você nunca pôde bancar, e o submundo tornou-se o seu lar, escola e campo de testes.",
     skills: ["Enganação", "Furtividade"],
     tools: ["Ferramentas de ladrão", "Kit de jogo"],
-    equipment: ["Pé de cabra", "Roupas escuras e discretas com capuz", "15 PO"],
+    equipment: ["Pé de cabra", "Roupas escuras e discretas com capuz", "Bolsa", "15 PO"],
     featureName: "Contato Criminoso",
     featureDesc: "Você possui um contato altamente confiável na rede criminal. Através desse contato, você consegue mensagens, mercadorias ilegais e dicas sobre alvos em potencial em quase qualquer cidade onde a gangue opere."
   },
@@ -60,7 +59,7 @@ export const BACKGROUNDS: Background[] = [
     desc: "O pergaminho poeirento é sua arma, a tinta é seu escudo. Você dedicou incontáveis anos devorando tomos arcanos e desvendando mistérios esquecidos nas entranhas das maiores bibliotecas do continente.",
     skills: ["Arcanismo", "História"],
     languages: ["+2 idiomas de sua escolha"],
-    equipment: ["Livro de anotações e contos", "Pena de coruja", "Frasco de tinta", "Faca pequena", "Roupas comuns", "10 PO"],
+    equipment: ["Garrafa de tinta preta", "Pena", "Faca pequena", "Carta de um colega morto com uma pergunta sem resposta", "Roupas comuns", "10 PO"],
     featureName: "Pesquisador",
     featureDesc: "Sempre que você tenta se lembrar de um pedaço de conhecimento e não o sabe, muitas vezes saberá de onde e de quem você pode obtê-lo (como bibliotecas secretas, escribas famosos ou sábios reclusos)."
   },
@@ -72,7 +71,7 @@ export const BACKGROUNDS: Background[] = [
     skills: ["Adestrar Animais", "Sobrevivência"],
     tools: ["Ferramentas de artesão (uma de sua escolha)"],
     vehicles: ["Veículos terrestres"],
-    equipment: ["Pá ou outra ferramenta rústica", "Ferramentas de trabalho da sua profissão", "Roupas comuns remendadas", "10 PO"],
+    equipment: ["Ferramentas de artesão", "Pá", "Panela de ferro", "Roupas comuns", "10 PO"],
     featureName: "Hospitalidade Rústica",
     featureDesc: "Como um genuíno herói do povo, você sempre encontrará abrigo e comida gratuita entre os camponeses e operários. Eles lhe protegerão e o ajudarão a se esconder de autoridades cruéis."
   },
@@ -84,7 +83,7 @@ export const BACKGROUNDS: Background[] = [
     skills: ["Atletismo", "Percepção"],
     tools: ["Ferramentas de Navegação"],
     vehicles: ["Veículos Aquáticos"],
-    equipment: ["Corda de seda (15 metros)", "Um amuleto da sorte do mar", "Roupas comuns de marinheiro", "10 PO"],
+    equipment: ["Clava", "Corda de seda (15 metros)", "Amuleto da sorte", "Roupas comuns", "10 PO"],
     featureName: "Passagem no Navio",
     featureDesc: "Quando você precisa, consegue passagem gratuita num navio mercante para si e seus companheiros, em troca de seus serviços na manutenção e navegação do barco durante a viagem."
   },
@@ -94,8 +93,8 @@ export const BACKGROUNDS: Background[] = [
     quote: "A vida não é senão um grande palco, e todos devem interpretar o papel que lhes foi dado da melhor maneira possível.",
     desc: "Onde as palavras falham, a música, o drama e a arte prevalecem. Você prospera nos holofotes, cativando tabernas barulhentas e cortes requintadas com o seu carisma e talento natural.",
     skills: ["Acrobacia", "Performance"],
-    tools: ["Um instrumento musical (sua escolha)"],
-    equipment: ["Fantasia extravagante ou roupa de palco", "Instrumento musical principal", "Uma recordação amorosa de um fã", "15 PO"],
+    tools: ["Kit de disfarce ou instrumento musical (escolha um)"],
+    equipment: ["Instrumento musical", "Favor de admirador", "Fantasia", "15 PO"],
     featureName: "Popularidade Inata",
     featureDesc: "Você sempre consegue encontrar um lugar para se apresentar (uma taverna movimentada ou o coreto de uma feira). Em troca de sua performance, você recebe acomodação modesta gratuita para si e para seus companheiros de jornada."
   },
@@ -106,7 +105,7 @@ export const BACKGROUNDS: Background[] = [
     desc: "Você passou grande parte da sua vida em total isolamento nas florestas, montanhas ou picos nevados. No exílio voluntário da sociedade, você encontrou paz, propósito e profunda epifania.",
     skills: ["Medicina", "Religião"],
     languages: ["+1 idioma de sua escolha"],
-    equipment: ["Estojo de pergaminhos cheios de anotações e preces", "Cobertor de inverno", "Roupas rústicas ou manto desgastado", "Kit de herbalismo", "5 PO"],
+    equipment: ["Estojo de pergaminhos com suas anotações", "Cobertor de inverno", "Roupas comuns", "Kit de herbalismo", "5 PO"],
     featureName: "Descoberta Majestosa",
     featureDesc: "O isolamento absoluto de sua reclusão garantiu-lhe acesso a uma descoberta única, reveladora ou um segredo mortal a respeito do cosmos, uma conspiração de um rei ou das divindades esquecidas."
   },
@@ -129,7 +128,7 @@ export const BACKGROUNDS: Background[] = [
     desc: "Longe da segurança dos muros de pedras das metrópoles, as terras selvagens acolheram você. Seu conhecimento do mundo provém das fogueiras, das selvas espessas e das cordilheiras geladas.",
     skills: ["Atletismo", "Sobrevivência"],
     tools: ["Um instrumento musical típico tribal"],
-    equipment: ["Cajado esculpido de madeira forte", "Armadilha de caça rudimentar", "Faca de esfolamento", "Roupas de pele de animais", "10 PO"],
+    equipment: ["Cajado", "Armadilha de caça", "Troféu de animal abatido", "Roupas de viajante", "10 PO"],
     featureName: "Andarilho",
     featureDesc: "Você possui uma memória excelente para mapas e geografia, e sempre é capaz de se localizar no ermo. Além disso, você consegue forragear comida fresca e água suficiente para você e até cinco pessoas diariamente, desde que o terreno permita."
   }

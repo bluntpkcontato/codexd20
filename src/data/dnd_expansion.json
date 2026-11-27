@@ -1,180 +1,2584 @@
 {
   "RACES": [
-    { "id": "humano", "name": "Humano", "emoji": "🧑", "desc": "Versáteis e ambiciosos, capazes de dominar qualquer trilha." },
-    { "id": "elfo", "name": "Elfo", "emoji": "🧝", "desc": "Refinados, longevos e profundamente conectados à magia da natureza." },
-    { "id": "anao", "name": "Anão", "emoji": "⛏️", "desc": "Resistentes como as rochas das montanhas onde esculpem suas lendas." },
-    { "id": "halfling", "name": "Halfling", "emoji": "🌻", "desc": "Pequenos e incrivelmente sortudos, amantes de comida e sossego." },
-    { "id": "gnomo", "name": "Gnomo", "emoji": "🔬", "desc": "Inventivos e curiosos gnomos engenheiros ou ilusionistas." },
-    { "id": "golias", "name": "Golias", "emoji": "🏔️", "desc": "Gigantes das montanhas frias, dotados de força bruta e resistência monumental." },
-    { "id": "orc", "name": "Orc", "emoji": "🐗", "desc": "Força indestrutível e orgulho marcial inabalável." },
-    { "id": "tiefling", "name": "Tiefling", "emoji": "😈", "desc": "Marcados por linhagens infernais, envoltos em chamas inatas." },
-    { "id": "draconato", "name": "Draconato", "emoji": "🐉", "desc": "Orgulhosos guerreiros de sangue dracônico elemental." },
-    { "id": "aasimar", "name": "Aasimar", "emoji": "😇", "desc": "Tocados pelo plano celestial, portadores de asas de luz e cura divina." },
-    { "id": "meio-elfo", "name": "Meio-Elfo", "emoji": "🌗", "desc": "O melhor de dois mundos, unindo a adaptabilidade com o charme arcano." },
-    { "id": "meio-orc", "name": "Meio-Orc", "emoji": "💪", "desc": "Resistentes e guerreiros de força física incomparável." },
-    { "id": "warforged", "name": "Warforged", "emoji": "🤖", "desc": "Constructos vivos forjados para a guerra, blindados e incansáveis." },
-    { "id": "tabaxi", "name": "Tabaxi", "emoji": "🐱", "desc": "Ágeis felinos antropomórficos movidos pela curiosidade e velocidade." },
-    { "id": "aarakocra", "name": "Aarakocra", "emoji": "🦅", "desc": "Povo alado dos picos elevados, velozes mensageiros dos ventos." },
-    { "id": "changeling", "name": "Changeling", "emoji": "🎭", "desc": "Mestres do disfarce capazes de alterar sua forma física à vontade." },
-    { "id": "dhampir", "name": "Dhampir", "emoji": "🧛", "desc": "Herdeiros da noite com apetite por sangue e agilidade vampírica." },
-    { "id": "reborn", "name": "Reborn", "emoji": "💀", "desc": "Almas que retornaram do limiar da morte, suspensas entre a vida e o túmulo." },
-    { "id": "fada", "name": "Fada", "emoji": "🧚", "desc": "Pequenos seres feéricos dotados de asas e magia travessa inata." },
-    { "id": "goblin", "name": "Goblin", "emoji": "👺", "desc": "Astutos, velozes e especialistas em escapar de enrascadas." },
-    { "id": "kobold", "name": "Kobold", "emoji": "🦎", "desc": "Pequenos répteis engenhosos com forte instinto de matilha." },
-    { "id": "kenku", "name": "Kenku", "emoji": "🐦", "desc": "Corvos antropomórficos amaldiçoados, mestres da mímica e falsificação." },
-    { "id": "tritao", "name": "Tritão", "emoji": "🧜‍♂️", "desc": "Guardiões do oceano profundo com controle sobre as águas e frio." },
-    { "id": "tortle", "name": "Tortle", "emoji": "🐢", "desc": "Viajantes reptilianos pacíficos que carregam uma carapaça protetora rígida." },
-    { "id": "leonin", "name": "Leonin", "emoji": "🦁", "desc": "Orgulhosos guerreiros felinos com rugidos aterrorizantes." },
-    { "id": "satyr", "name": "Sátiro", "emoji": "🐐", "desc": "Espíritos livres das festas feéricas, ágeis e resistentes à magia." },
-    { "id": "harengon", "name": "Harengon", "emoji": "🐇", "desc": "Povo coelho saltador com reflexos extraordinários." },
-    { "id": "loxodon", "name": "Loxodon", "emoji": "🐘", "desc": "Povo elefante calmo, pacífico e com constituição de pedra." },
-    { "id": "yuan-ti", "name": "Yuan-ti", "emoji": "🐍", "desc": "Herdeiros das serpentes com resistência mágica e veneno inato." },
-    { "id": "genasi", "name": "Genasi", "emoji": "🌀", "desc": "Tocados pelo poder dos planos elementais (Fogo, Terra, Água ou Ar)." },
-    { "id": "githyanki", "name": "Githyanki", "emoji": "👽", "desc": "Guerreiros astrais focados em caçar devoradores de mentes." },
-    { "id": "githzerai", "name": "Githzerai", "emoji": "🧠", "desc": "Filósofos ascetas com defesas psíquicas inabaláveis." },
-    { "id": "plasmoid", "name": "Plasmoide", "emoji": "💧", "desc": "Amorfo gelatinoso capaz de se espremer por frestas e moldar membros." },
-    { "id": "thri-kreen", "name": "Thri-kreen", "emoji": "🦗", "desc": "Insetoides de quatro braços, carapaça camaleônica e sem sono." },
-    { "id": "owlin", "name": "Owlin", "emoji": "🦉", "desc": "Povo coruja com voo silencioso e visão noturna impecável." },
-    { "id": "shifter", "name": "Shifter", "emoji": "🐺", "desc": "Licantropos menores capazes de assumir feições bestiais em combate." },
-    { "id": "kalashtar", "name": "Kalashtar", "emoji": "💎", "desc": "Híbridos humanos ligados a espíritos do plano dos sonhos." },
-    { "id": "centauro", "name": "Centauro", "emoji": "🐎", "desc": "Espírito indomável com a potência de uma fera veloz." },
-    { "id": "minotauro", "name": "Minotauro", "emoji": "🐂", "desc": "Guerreiros labirínticos focados em chifradas devastadoras." },
-    { "id": "firbolg", "name": "Firbolg", "emoji": "🌳", "desc": "Gigantes gentis da floresta com camuflagem mágica natural." },
-    { "id": "bugbear", "name": "Bugbear", "emoji": "🐻", "desc": "Grandes e esguios predadores com alcance físico aprimorado." },
-    { "id": "hobgoblin", "name": "Hobgoblin", "emoji": "🛡️", "desc": "Táticos marciais focados no trabalho em equipe e orgulho militar." }
+    {
+      "id": "humano",
+      "name": "Humano",
+      "desc": "Versáteis e ambiciosos, capazes de dominar qualquer trilha."
+    },
+    {
+      "id": "elfo",
+      "name": "Elfo",
+      "desc": "Refinados, longevos e profundamente conectados à magia da natureza."
+    },
+    {
+      "id": "anao",
+      "name": "Anão",
+      "desc": "Resistentes como as rochas das montanhas onde esculpem suas lendas."
+    },
+    {
+      "id": "halfling",
+      "name": "Halfling",
+      "desc": "Pequenos e incrivelmente sortudos, amantes de comida e sossego."
+    },
+    {
+      "id": "gnomo",
+      "name": "Gnomo",
+      "desc": "Inventivos e curiosos gnomos engenheiros ou ilusionistas."
+    },
+    {
+      "id": "golias",
+      "name": "Golias",
+      "desc": "Gigantes das montanhas frias, dotados de força bruta e resistência monumental."
+    },
+    {
+      "id": "orc",
+      "name": "Orc",
+      "desc": "Força indestrutível e orgulho marcial inabalável."
+    },
+    {
+      "id": "tiefling",
+      "name": "Tiefling",
+      "desc": "Marcados por linhagens infernais, envoltos em chamas inatas."
+    },
+    {
+      "id": "draconato",
+      "name": "Draconato",
+      "desc": "Orgulhosos guerreiros de sangue dracônico elemental."
+    },
+    {
+      "id": "aasimar",
+      "name": "Aasimar",
+      "desc": "Tocados pelo plano celestial, portadores de asas de luz e cura divina."
+    },
+    {
+      "id": "meio-elfo",
+      "name": "Meio-Elfo",
+      "desc": "O melhor de dois mundos, unindo a adaptabilidade com o charme arcano."
+    },
+    {
+      "id": "meio-orc",
+      "name": "Meio-Orc",
+      "desc": "Resistentes e guerreiros de força física incomparável."
+    },
+    {
+      "id": "warforged",
+      "name": "Warforged",
+      "desc": "Constructos vivos forjados para a guerra, blindados e incansáveis."
+    },
+    {
+      "id": "tabaxi",
+      "name": "Tabaxi",
+      "desc": "Ágeis felinos antropomórficos movidos pela curiosidade e velocidade."
+    },
+    {
+      "id": "aarakocra",
+      "name": "Aarakocra",
+      "desc": "Povo alado dos picos elevados, velozes mensageiros dos ventos."
+    },
+    {
+      "id": "changeling",
+      "name": "Changeling",
+      "desc": "Mestres do disfarce capazes de alterar sua forma física à vontade."
+    },
+    {
+      "id": "dhampir",
+      "name": "Dhampir",
+      "desc": "Herdeiros da noite com apetite por sangue e agilidade vampírica."
+    },
+    {
+      "id": "reborn",
+      "name": "Reborn",
+      "desc": "Almas que retornaram do limiar da morte, suspensas entre a vida e o túmulo."
+    },
+    {
+      "id": "fada",
+      "name": "Fada",
+      "desc": "Pequenos seres feéricos dotados de asas e magia travessa inata."
+    },
+    {
+      "id": "goblin",
+      "name": "Goblin",
+      "desc": "Astutos, velozes e especialistas em escapar de enrascadas."
+    },
+    {
+      "id": "kobold",
+      "name": "Kobold",
+      "desc": "Pequenos répteis engenhosos com forte instinto de matilha."
+    },
+    {
+      "id": "kenku",
+      "name": "Kenku",
+      "desc": "Corvos antropomórficos amaldiçoados, mestres da mímica e falsificação."
+    },
+    {
+      "id": "tritao",
+      "name": "Tritão",
+      "desc": "Guardiões do oceano profundo com controle sobre as águas e frio."
+    },
+    {
+      "id": "tortle",
+      "name": "Tortle",
+      "desc": "Viajantes reptilianos pacíficos que carregam uma carapaça protetora rígida."
+    },
+    {
+      "id": "leonin",
+      "name": "Leonin",
+      "desc": "Orgulhosos guerreiros felinos com rugidos aterrorizantes."
+    },
+    {
+      "id": "satyr",
+      "name": "Sátiro",
+      "desc": "Espíritos livres das festas feéricas, ágeis e resistentes à magia."
+    },
+    {
+      "id": "harengon",
+      "name": "Harengon",
+      "desc": "Povo coelho saltador com reflexos extraordinários."
+    },
+    {
+      "id": "loxodon",
+      "name": "Loxodon",
+      "desc": "Povo elefante calmo, pacífico e com constituição de pedra."
+    },
+    {
+      "id": "yuan-ti",
+      "name": "Yuan-ti",
+      "desc": "Herdeiros das serpentes com resistência mágica e veneno inato."
+    },
+    {
+      "id": "genasi",
+      "name": "Genasi",
+      "desc": "Tocados pelo poder dos planos elementais (Fogo, Terra, Água ou Ar)."
+    },
+    {
+      "id": "githyanki",
+      "name": "Githyanki",
+      "desc": "Guerreiros astrais focados em caçar devoradores de mentes."
+    },
+    {
+      "id": "githzerai",
+      "name": "Githzerai",
+      "desc": "Filósofos ascetas com defesas psíquicas inabaláveis."
+    },
+    {
+      "id": "plasmoid",
+      "name": "Plasmoide",
+      "desc": "Amorfo gelatinoso capaz de se espremer por frestas e moldar membros."
+    },
+    {
+      "id": "thri-kreen",
+      "name": "Thri-kreen",
+      "desc": "Insetoides de quatro braços, carapaça camaleônica e sem sono."
+    },
+    {
+      "id": "owlin",
+      "name": "Owlin",
+      "desc": "Povo coruja com voo silencioso e visão noturna impecável."
+    },
+    {
+      "id": "shifter",
+      "name": "Shifter",
+      "desc": "Licantropos menores capazes de assumir feições bestiais em combate."
+    },
+    {
+      "id": "kalashtar",
+      "name": "Kalashtar",
+      "desc": "Híbridos humanos ligados a espíritos do plano dos sonhos."
+    },
+    {
+      "id": "centauro",
+      "name": "Centauro",
+      "desc": "Espírito indomável com a potência de uma fera veloz."
+    },
+    {
+      "id": "minotauro",
+      "name": "Minotauro",
+      "desc": "Guerreiros labirínticos focados em chifradas devastadoras."
+    },
+    {
+      "id": "firbolg",
+      "name": "Firbolg",
+      "desc": "Gigantes gentis da floresta com camuflagem mágica natural."
+    },
+    {
+      "id": "bugbear",
+      "name": "Bugbear",
+      "desc": "Grandes e esguios predadores com alcance físico aprimorado."
+    },
+    {
+      "id": "hobgoblin",
+      "name": "Hobgoblin",
+      "desc": "Táticos marciais focados no trabalho em equipe e orgulho militar."
+    }
   ],
   "SUBRACES": {
     "Humano": [
-      { "id": "humano_padrao", "name": "Humano Padrão", "bonus": { "FOR": 1, "DES": 1, "CON": 1, "INT": 1, "SAB": 1, "CAR": 1 }, "traits": ["+1 em todos os atributos", "Idioma Extra"], "desc": "Versatilidade e equilíbrio em todas as frentes." },
-      { "id": "humano_variante", "name": "Humano Variante", "bonus": { "CON": 1, "DES": 1 }, "traits": ["+1 em dois atributos", "Proficiência extra", "Talento ao Nível 1"], "desc": "Especialização focada em um talento singular." }
+      {
+        "id": "humano_padrao",
+        "name": "Humano Padrão",
+        "bonus": {
+          "FOR": 1,
+          "DES": 1,
+          "CON": 1,
+          "INT": 1,
+          "SAB": 1,
+          "CAR": 1
+        },
+        "traits": [
+          "+1 em todos os atributos",
+          "Idioma Extra"
+        ],
+        "desc": "Versatilidade e equilíbrio em todas as frentes."
+      },
+      {
+        "id": "humano_variante",
+        "name": "Humano Variante",
+        "bonus": {},
+        "choice": {
+          "count": 2,
+          "bonus": 1,
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "+1 em dois atributos diferentes",
+          "Proficiência extra",
+          "Talento ao Nível 1"
+        ],
+        "desc": "Especialização focada em um talento singular."
+      }
     ],
     "Elfo": [
-      { "id": "alto_elfo", "name": "Alto Elfo", "bonus": { "INT": 1 }, "traits": ["+1 Inteligência", "Treinamento com Armas Élfiças", "1 Truque de Mago à escolha"], "desc": "Estudiosos e aristocráticos, dominando magia básica." },
-      { "id": "elfo_floresta", "name": "Elfo da Floresta", "bonus": { "SAB": 1 }, "traits": ["+1 Sabedoria", "Pés Ligeiros (+1.5m deslocamento)", "Máscara da Natureza"], "desc": "Ágeis caçadores das matas profundas." },
-      { "id": "drow", "name": "Drow (Elfo Negro)", "bonus": { "CAR": 1 }, "traits": ["+1 Carisma", "Visão no Escuro Superior (24m)", "Magia Drow inata"], "desc": "Habitantes do Subterrâneo dotados de carisma perigoso." }
+      {
+        "id": "alto_elfo",
+        "name": "Alto Elfo",
+        "bonus": {
+          "DES": 2,
+          "INT": 1
+        },
+        "traits": [
+          "+2 Destreza",
+          "+1 Inteligência",
+          "Treinamento com Armas Élficas",
+          "1 Truque de Mago à escolha",
+          "Idioma Adicional"
+        ],
+        "desc": "Estudiosos e aristocráticos, dominando magia básica."
+      },
+      {
+        "id": "elfo_floresta",
+        "name": "Elfo da Floresta",
+        "bonus": {
+          "DES": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "+2 Destreza",
+          "+1 Sabedoria",
+          "Treinamento com Armas Élficas",
+          "Pés Ligeiros (+1.5m deslocamento)",
+          "Máscara da Natureza"
+        ],
+        "desc": "Ágeis caçadores das matas profundas."
+      },
+      {
+        "id": "drow",
+        "name": "Drow (Elfo Negro)",
+        "bonus": {
+          "DES": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "+2 Destreza",
+          "+1 Carisma",
+          "Visão no Escuro Superior (24m)",
+          "Sensibilidade à Luz Solar",
+          "Treinamento Drow com Armas",
+          "Magia Drow inata"
+        ],
+        "desc": "Habitantes do Subterrâneo dotados de carisma perigoso."
+      },
+      {
+      "id": "elfo_eladrin",
+        "name": "Eladrin (Feérico)",
+        "choice": {
+        "count": 2,
+        "bonus": 1,
+        "bonuses": [2, 1],
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "+2 em um atributo e +1 em outro (ou +1 em três)",
+          "Passo Feérico (Fey Step - Teleporte como Ação Bônus)",
+          "Estações Feéricas (Outono, Inverno, Primavera ou Verão com efeitos extras no teleporte)",
+          "Trance e Visão no Escuro 18m"
+        ],
+        "desc": "Elfos nativos da Agrestia Feérica cujos humores e magias refletem as quatro estações."
+      },
+      {
+      "id": "elfo_shadarkai",
+        "name": "Shadar-kai (Sombras)",
+        "choice": {
+        "count": 2,
+        "bonus": 1,
+        "bonuses": [2, 1],
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "+2 em um atributo e +1 em outro (ou +1 em três)",
+          "Bênção da Rainha dos Corvos (Teleporte fantasmagórico e resistência a todo dano após teleportar)",
+          "Resistência Necrótica",
+          "Trance e Visão no Escuro 18m"
+        ],
+        "desc": "Guerreiros melancólicos e mortais do Pendor das Sombras, servindo à Rainha dos Corvos."
+      },
+      {
+        "id": "elfo_marinho",
+        "name": "Elfo Marinho (Sea Elf)",
+        "choice": {
+          "count": 2,
+          "bonus": 1,
+          "bonuses": [2, 1],
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "+2 em um atributo e +1 em outro (ou +1 em três)",
+          "Criança do Mar (Respiração aquática, natação 9m e resistência a dano gélido)",
+          "Amigo do Mar (Comunicação com animais marinhos)",
+          "Trance e Visão no Escuro 18m"
+        ],
+        "desc": "Guardões das profundezas oceânicas, corais e reinos submersos."
+      }
     ],
     "Anão": [
-      { "id": "anao_colina", "name": "Anão da Colina", "bonus": { "SAB": 1 }, "traits": ["+1 Sabedoria", "Robustez Anã (+1 HP por nível)", "Visão no Escuro 18m"], "desc": "Sábios artesãos com resistência física extraordinária." },
-      { "id": "anao_montanha", "name": "Anão da Montanha", "bonus": { "FOR": 2 }, "traits": ["+2 Força", "Treinamento com Armaduras Leves/Médias"], "desc": "Guerreiros robustos que vivem no coração das rochas." }
+      {
+        "id": "anao_colina",
+        "name": "Anão da Colina",
+        "bonus": {
+          "CON": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "+2 Constituição",
+          "+1 Sabedoria",
+          "Robustez Anã (+1 HP por nível)",
+          "Visão no Escuro 18m"
+        ],
+        "desc": "Sábios artesãos com resistência física extraordinária."
+      },
+      {
+        "id": "anao_montanha",
+        "name": "Anão da Montanha",
+        "bonus": {
+          "CON": 2,
+          "FOR": 2
+        },
+        "traits": [
+          "+2 Constituição",
+          "+2 Força",
+          "Treinamento com Armaduras Leves/Médias"
+        ],
+        "desc": "Guerreiros robustos que vivem no coração das rochas."
+      },
+      {
+        "id": "anao_duergar",
+        "name": "Anão Cinzento (Duergar)",
+        "choice": {
+          "count": 2,
+          "bonus": 1,
+          "bonuses": [2, 1],
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "+2 em um atributo e +1 em outro (ou +1 em três)",
+          "Visão no Escuro Superior (36m)",
+          "Fortitude Psiônica (Vantagem contra ficar enfeitiçado ou atordoado e resistência a dano psíquico)",
+          "Magia Duergar (Aumentar/Reduzir e Invisibilidade inatas no Nível 3/5)"
+        ],
+        "desc": "Habitantes das profundezas do Subterrâneo, forjados pela dureza psíquica e resistência implacável."
+      }
     ],
     "Halfling": [
-      { "id": "halfling_pes_leves", "name": "Pés-Leves", "bonus": { "CAR": 1 }, "traits": ["+1 Carisma", "Furtividade Natural"], "desc": "Extremamente sociais e difíceis de rastrear." },
-      { "id": "halfling_robusto", "name": "Robusto", "bonus": { "CON": 1 }, "traits": ["+1 Constituição", "Resistência contra Veneno"], "desc": "Resistentes a toxinas e fisicamente resilientes." }
+      {
+        "id": "halfling_pes_leves",
+        "name": "Pés-Leves",
+        "bonus": {
+          "DES": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "+2 Destreza",
+          "+1 Carisma",
+          "Furtividade Natural"
+        ],
+        "desc": "Extremamente sociais e difíceis de rastrear."
+      },
+      {
+        "id": "halfling_robusto",
+        "name": "Robusto",
+        "bonus": {
+          "DES": 2,
+          "CON": 1
+        },
+        "traits": [
+          "+2 Destreza",
+          "+1 Constituição",
+          "Resistência contra Veneno"
+        ],
+        "desc": "Resistentes a toxinas e fisicamente resilientes."
+      },
+      {
+        "id": "halfling_fantasma",
+        "name": "Halfling Fantasma (Ghostwise)",
+        "bonus": {
+          "DES": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "+2 Destreza",
+          "+1 Sabedoria",
+          "Sorte Halfling",
+          "Fala Silenciosa (Telepatia até 9m com qualquer criatura que entenda um idioma)"
+        ],
+        "desc": "Reclusos e enigmáticos halflings das florestas antigas dotados de telepatia natural."
+      }
     ],
     "Gnomo": [
-      { "id": "gnomo_floresta", "name": "Gnomo da Floresta", "bonus": { "DES": 1 }, "traits": ["+1 Destreza", "Ilusionista Natural", "Falar com Feras Pequenas"], "desc": "Amigáveis e adaptados à vida nas florestas densas." },
-      { "id": "gnomo_rocha", "name": "Gnomo da Rocha", "bonus": { "CON": 1 }, "traits": ["+1 Constituição", "Conhecimento de Artífice", "Geringonça Mecânica"], "desc": "Engenhosos construtores de relógios e inventores." }
+      {
+        "id": "gnomo_floresta",
+        "name": "Gnomo da Floresta",
+        "bonus": {
+          "INT": 2,
+          "DES": 1
+        },
+        "traits": [
+          "+2 Inteligência",
+          "+1 Destreza",
+          "Ilusionista Natural",
+          "Falar com Feras Pequenas"
+        ],
+        "desc": "Amigáveis e adaptados à vida nas florestas densas."
+      },
+      {
+        "id": "gnomo_rocha",
+        "name": "Gnomo da Rocha",
+        "bonus": {
+          "INT": 2,
+          "CON": 1
+        },
+        "traits": [
+          "+2 Inteligência",
+          "+1 Constituição",
+          "Conhecimento de Artífice",
+          "Geringonça Mecânica"
+        ],
+        "desc": "Engenhosos construtores de relógios e inventores."
+      },
+      {
+        "id": "gnomo_profundezas",
+        "name": "Gnomo das Profundezas (Svirfneblin)",
+        "choice": {
+          "count": 2,
+          "bonus": 1,
+          "bonuses": [2, 1],
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "+2 em um atributo e +1 em outro (ou +1 em três)",
+          "Visão no Escuro Superior (36m)",
+          "Resistência Mágica Gnômica (Vantagem em salvaguardas de INT, SAB e CAR contra magia)",
+          "Camuflagem Svirfneblin (Criaturas têm desvantagem em testes de Percepção para encontrar você quando está em terreno rochoso)"
+        ],
+        "desc": "Habitantes do Subterrâneo, furtivos e com percepção aguçada na escuridão profunda."
+      }
     ],
     "Golias": [
-      { "id": "golias_padrao", "name": "Golias das Alturas", "bonus": { "FOR": 2, "CON": 1 }, "traits": ["Resistência de Pedra (Reduz dano por 1d12 + CON)", "Constituição Poderosa"], "desc": "Nascido nas montanhas, adaptado ao ar rarefeito e frio." }
+      {
+        "id": "golias_padrao",
+        "name": "Golias das Alturas",
+        "bonus": {
+          "FOR": 2,
+          "CON": 1
+        },
+        "traits": [
+          "Resistência de Pedra (Reduz dano por 1d12 + CON)",
+          "Constituição Poderosa",
+          "Nascido nas Montanhas"
+        ],
+        "desc": "Nascido nas montanhas, adaptado ao ar rarefeito e frio."
+      }
     ],
     "Orc": [
-      { "id": "orc_padrao", "name": "Orc da Tribo", "bonus": { "FOR": 2, "CON": 1 }, "traits": ["Investida Adrenalina", "Constituição Poderosa", "Fúria Resoluta"], "desc": "Força implacável motivada por deuses da guerra." }
+      {
+        "id": "orc_padrao",
+        "name": "Orc da Tribo",
+        "bonus": {
+          "FOR": 2,
+          "CON": 1
+        },
+        "traits": [
+          "Investida Adrenalina",
+          "Constituição Poderosa",
+          "Fúria Resoluta"
+        ],
+        "desc": "Força implacável motivada por deuses da guerra."
+      }
     ],
     "Tiefling": [
-      { "id": "tiefling_asmodeus", "name": "Linhagem de Asmodeus", "bonus": { "INT": 1, "CAR": 2 }, "traits": ["Resistência a Fogo", "Truque Taumaturgia inato"], "desc": "Linhagem clássica ligada ao lorde supremo dos infernos." },
-      { "id": "tiefling_mephisto", "name": "Linhagem de Mefistófeles", "bonus": { "INT": 1, "CAR": 2 }, "traits": ["Resistência a Fogo", "Truque Mãos Mágicas inato"], "desc": "Estudiosos da manipulação da energia elemental de fogo." }
+      {
+        "id": "tiefling_asmodeus",
+        "name": "Linhagem de Asmodeus",
+        "bonus": {
+          "INT": 1,
+          "CAR": 2
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Truque Taumaturgia inato",
+          "Repreensão Infernal inata (Nível 3)",
+          "Escuridão inata (Nível 5)"
+        ],
+        "desc": "Linhagem clássica ligada ao lorde supremo dos infernos."
+      },
+      {
+        "id": "tiefling_mephisto",
+        "name": "Linhagem de Mefistófeles",
+        "bonus": {
+          "INT": 1,
+          "CAR": 2
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Truque Mãos Mágicas inato",
+          "Mãos Flamejantes inata (Nível 3)",
+          "Lâmina de Chamas inata (Nível 5)"
+        ],
+        "desc": "Estudiosos da manipulação da energia elemental de fogo."
+      },
+      {
+        "id": "tiefling_baalzebul",
+        "name": "Linhagem de Baalzebul",
+        "bonus": {
+          "CAR": 2,
+          "INT": 1
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Truque Taumaturgia inato",
+          "Raio de Adoecimento inato (Nível 3)",
+          "Coroa da Loucura inata (Nível 5)"
+        ],
+        "desc": "Marcados pelo Senhor das Moscas, corrompendo e manipulando com malícia e intelecto."
+      },
+      {
+        "id": "tiefling_dispater",
+        "name": "Linhagem de Dispater",
+        "bonus": {
+          "CAR": 2,
+          "DES": 1
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Truque Taumaturgia inato",
+          "Disfarce Mágico inato (Nível 3)",
+          "Detectar Pensamentos inata (Nível 5)"
+        ],
+        "desc": "Ágeis e cautelosos espiões infernais abençoados pelo lorde da Cidade de Ferro."
+      },
+      {
+        "id": "tiefling_fierna",
+        "name": "Linhagem de Fierna",
+        "bonus": {
+          "CAR": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Truque Amizade inato",
+          "Enfeitiçar Pessoa inato (Nível 3)",
+          "Sugestão inata (Nível 5)"
+        ],
+        "desc": "Mestres da persuasão, encantamento social e intuição sutil."
+      },
+      {
+        "id": "tiefling_glasya",
+        "name": "Linhagem de Glasya",
+        "bonus": {
+          "CAR": 2,
+          "DES": 1
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Truque Ilusão Menor inato",
+          "Disfarce Mágico inato (Nível 3)",
+          "Invisibilidade inata (Nível 5)"
+        ],
+        "desc": "Criminosos natos, mestres da furtividade e ilusionistas do submundo."
+      },
+      {
+        "id": "tiefling_levistus",
+        "name": "Linhagem de Levistus",
+        "bonus": {
+          "CAR": 2,
+          "CON": 1
+        },
+        "traits": [
+          "Resistência a Frio",
+          "Truque Raio de Gelo inato",
+          "Armadura de Agathys inato (Nível 3)",
+          "Escuridão inata (Nível 5)"
+        ],
+        "desc": "Ligados ao gelo eterno de Estígia, com resiliência gélida impenetrável."
+      },
+      {
+        "id": "tiefling_mammon",
+        "name": "Linhagem de Mammon",
+        "bonus": {
+          "CAR": 2,
+          "INT": 1
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Truque Mãos Mágicas inato",
+          "Disco Flutuante inato (Nível 3)",
+          "Trancar inata (Nível 5)"
+        ],
+        "desc": "Obcecados por riqueza, espólios e manipulação material engenhosa."
+      },
+      {
+        "id": "tiefling_zariel",
+        "name": "Linhagem de Zariel",
+        "bonus": {
+          "CAR": 2,
+          "FOR": 1
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Truque Taumaturgia inato",
+          "Destruição Incolume (Searing Smite) inato (Nível 3)",
+          "Destruição Marcante (Branding Smite) inata (Nível 5)"
+        ],
+        "desc": "Guerreiros marciais brutais com força física agressiva e chamas sagradas-infernais."
+      },
+      {
+        "id": "tiefling_alado",
+        "name": "Tiefling Alado (Variante)",
+        "bonus": {
+          "CAR": 2,
+          "INT": 1
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Asas Infernais (Deslocamento de voo 9m quando não usa armadura pesada)"
+        ],
+        "desc": "Variante de asas de morcego ou couro que concede voo permanente em substituição às magias infernais."
+      }
     ],
     "Draconato": [
-      { "id": "dragao_vermelho", "name": "Ascendência Vermelha (Fogo)", "bonus": { "FOR": 2, "CAR": 1 }, "traits": ["Resistência a Fogo", "Sopro de Fogo (Cone 4.5m)"], "desc": "Carrega o calor e o poder destruidor dos dragões vermelhos." },
-      { "id": "dragao_azul", "name": "Ascendência Azul (Eletricidade)", "bonus": { "FOR": 2, "CAR": 1 }, "traits": ["Resistência a Elétrico", "Sopro de Eletricidade (Linha 9m)"], "desc": "Conduz o choque fulminante dos dragões azuis." }
+      {
+        "id": "dragao_vermelho",
+        "name": "Ascendência Vermelha (Fogo)",
+        "bonus": {
+          "FOR": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Sopro de Fogo (Cone 4.5m)"
+        ],
+        "desc": "Carrega o calor e o poder destruidor dos dragões vermelhos."
+      },
+      {
+        "id": "dragao_azul",
+        "name": "Ascendência Azul (Eletricidade)",
+        "bonus": {
+          "FOR": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Resistência a Elétrico",
+          "Sopro de Eletricidade (Linha 9m)"
+        ],
+        "desc": "Conduz o choque fulminante dos dragões azuis."
+      },
+      {
+        "id": "dragao_preto",
+        "name": "Ascendência Preta (Ácido)",
+        "bonus": {
+          "FOR": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Resistência a Ácido",
+          "Sopro de Ácido (Linha 9m)"
+        ],
+        "desc": "Carrega a acidez corrosiva e a tenacidade dos dragões pretos dos pântanos."
+      },
+      {
+        "id": "dragao_branco",
+        "name": "Ascendência Branca (Frio)",
+        "bonus": {
+          "FOR": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Resistência a Frio",
+          "Sopro de Frio (Cone 4.5m)"
+        ],
+        "desc": "Imbuído pela fúria gelada e selvagem dos dragões brancos."
+      },
+      {
+        "id": "dragao_bronze",
+        "name": "Ascendência Bronze (Eletricidade)",
+        "bonus": {
+          "FOR": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Resistência a Elétrico",
+          "Sopro de Eletricidade (Linha 9m)"
+        ],
+        "desc": "Espelha a nobreza costeira e os raios dos dragões de bronze."
+      },
+      {
+        "id": "dragao_cobre",
+        "name": "Ascendência Cobre (Ácido)",
+        "bonus": {
+          "FOR": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Resistência a Ácido",
+          "Sopro de Ácido (Linha 9m)"
+        ],
+        "desc": "Canaliza a sagacidade astuta e o ácido cáustico dos dragões de cobre."
+      },
+      {
+        "id": "dragao_latao",
+        "name": "Ascendência Latão (Fogo)",
+        "bonus": {
+          "FOR": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Sopro de Fogo (Linha 9m)"
+        ],
+        "desc": "Herdeiros das chamas ardentes do deserto dos dragões de latão."
+      },
+      {
+        "id": "dragao_ouro",
+        "name": "Ascendência Ouro (Fogo)",
+        "bonus": {
+          "FOR": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Sopro de Fogo (Cone 4.5m)"
+        ],
+        "desc": "Mjestosos e justos, comandando o fogo sagrado dos dragões dourados."
+      },
+      {
+        "id": "dragao_prata",
+        "name": "Ascendência Prata (Frio)",
+        "bonus": {
+          "FOR": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Resistência a Frio",
+          "Sopro de Frio (Cone 4.5m)"
+        ],
+        "desc": "Protetores honrados com o sopro congelante dos dragões de prata."
+      },
+      {
+        "id": "dragao_verde",
+        "name": "Ascendência Verde (Veneno)",
+        "bonus": {
+          "FOR": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Resistência a Veneno",
+          "Sopro de Veneno (Cone 4.5m)"
+        ],
+        "desc": "Carrega a astúcia das florestas profundas e o veneno letal dos dragões verdes."
+      },
+      {
+      "id": "draconato_metalico",
+        "name": "Draconato Metálico (Fizban)",
+        "choice": {
+        "count": 2,
+        "bonus": 1,
+        "bonuses": [2, 1],
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "+2 em um atributo e +1 em outro (ou +1 em três)",
+          "Sopro de Energia Metálica",
+          "Sopro Incapacitante (Nível 5)"
+        ],
+        "desc": "Variante revisada de Fizban que concede sopros secundários de controle e atributos flexíveis."
+      },
+      {
+      "id": "draconato_cromatico",
+        "name": "Draconato Cromático (Fizban)",
+        "choice": {
+        "count": 2,
+        "bonus": 1,
+        "bonuses": [2, 1],
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "+2 em um atributo e +1 em outro (ou +1 em três)",
+          "Sopro de Energia Cromática",
+          "Imunidade Cromática Temporária (Nível 3)"
+        ],
+        "desc": "Variante revisada de Fizban que permite invocar imunidade temporária ao seu elemento natural."
+      },
+      {
+      "id": "draconato_gema_ametista",
+        "name": "Gema: Ametista (Gravitação/Força)",
+        "choice": {
+        "count": 2,
+        "bonus": 1,
+        "bonuses": [2, 1],
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "Resistência a Dano de Força",
+          "Sopro de Energia de Força (Cone 4.5m)",
+          "Telepatia Psíquica (9m)",
+          "Voo de Gemas (Nível 5)"
+        ],
+        "desc": "Herdeiros dos dragões de ametista, controlando gravidade, força pura e mentes abertas."
+      },
+      {
+      "id": "draconato_gema_esmeralda",
+        "name": "Gema: Esmeralda (Psíquico)",
+        "choice": {
+        "count": 2,
+        "bonus": 1,
+        "bonuses": [2, 1],
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "Resistência a Dano Psíquico",
+          "Sopro Psíquico (Cone 4.5m)",
+          "Telepatia Psíquica (9m)",
+          "Voo de Gemas (Nível 5)"
+        ],
+        "desc": "Místicos e observadores, canalizando ilusão e impacto psíquico letal."
+      },
+      {
+      "id": "draconato_gema_safira",
+        "name": "Gema: Safira (Trovejante)",
+        "choice": {
+        "count": 2,
+        "bonus": 1,
+        "bonuses": [2, 1],
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "Resistência a Dano Trovejante",
+          "Sopro Trovejante (Cone 4.5m)",
+          "Telepatia Psíquica (9m)",
+          "Voo de Gemas (Nível 5)"
+        ],
+        "desc": "Táticos guerreiros subterrâneos comandando estrondos sônicos devastadores."
+      },
+      {
+      "id": "draconato_gema_topazio",
+        "name": "Gema: Topázio (Necrótico)",
+        "choice": {
+        "count": 2,
+        "bonus": 1,
+        "bonuses": [2, 1],
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "Resistência a Dano Necrótico",
+          "Sopro Necrótico (Cone 4.5m)",
+          "Telepatia Psíquica (9m)",
+          "Voo de Gemas (Nível 5)"
+        ],
+        "desc": "Incorporam a entropia e a decomposição com energia necrótica cristalina."
+      },
+      {
+      "id": "draconato_gema_cristal",
+        "name": "Gema: Cristal (Radiante)",
+        "choice": {
+        "count": 2,
+        "bonus": 1,
+        "bonuses": [2, 1],
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "Resistência a Dano Radiante",
+          "Sopro Radiante (Cone 4.5m)",
+          "Telepatia Psíquica (9m)",
+          "Voo de Gemas (Nível 5)"
+        ],
+        "desc": "Luz cósmica e clareza estelar cristalizada em sopro radiante e asas espectrais."
+      }
     ],
     "Aasimar": [
-      { "id": "aasimar_protetor", "name": "Aasimar Protetor", "bonus": { "CAR": 2, "SAB": 1 }, "traits": ["Mãos Curadoras", "Resistência Radiante/Necrótica", "Alma Radiante (Asas de Luz e Voo)"], "desc": "Guerreiros divinos focados na salvação e cura." }
+      {
+        "id": "aasimar_protetor",
+        "name": "Aasimar Protetor",
+        "bonus": {
+          "CAR": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "Mãos Curadoras",
+          "Resistência Radiante/Necrótica",
+          "Alma Radiante (Asas de Luz e Voo)"
+        ],
+        "desc": "Guerreiros divinos focados na salvação e cura."
+      },
+      {
+        "id": "aasimar_flagelo",
+        "name": "Aasimar Flagelo (Scourge)",
+        "bonus": {
+          "CAR": 2,
+          "CON": 1
+        },
+        "traits": [
+          "Mãos Curadoras",
+          "Resistência Radiante/Necrótica",
+          "Consumo Radiante (Aura de luz ardente e dano radiante extra)"
+        ],
+        "desc": "Imbuídos por uma energia divina abrasadora que consome a escuridão."
+      },
+      {
+        "id": "aasimar_caido",
+        "name": "Aasimar Caído (Fallen)",
+        "bonus": {
+          "CAR": 2,
+          "FOR": 1
+        },
+        "traits": [
+          "Mãos Curadoras",
+          "Resistência Radiante/Necrótica",
+          "Mortalha Cadavérica (Asas esqueléticas e aura aterrorizante)"
+        ],
+        "desc": "Tocados pela sombra, canalizam pavor e força implacável."
+      }
     ],
     "Meio-Elfo": [
-      { "id": "meio_elfo_padrao", "name": "Meio-Elfo Clássico", "bonus": { "CAR": 2, "DES": 1, "CON": 1 }, "traits": ["Versatilidade em Perícias (2 perícias à escolha)"], "desc": "Reúne a graça élfica com a ambição adaptável humana." }
+      {
+        "id": "meio_elfo_padrao",
+        "name": "Meio-Elfo Clássico",
+        "bonus": {
+          "CAR": 2
+        },
+        "choice": {
+          "count": 2,
+          "bonus": 1,
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB"
+          ]
+        },
+        "traits": [
+          "+1 em dois outros atributos diferentes à escolha",
+          "Versatilidade em Perícias (2 perícias à escolha)"
+        ],
+        "desc": "Reúne a graça élfica com a ambição adaptável humana."
+      }
     ],
     "Meio-Orc": [
-      { "id": "meio_orc_padrao", "name": "Meio-Orc Guerreiro", "bonus": { "FOR": 2, "CON": 1 }, "traits": ["Resistência Implacável", "Ataques Selvagens", "Visão no Escuro 18m"], "desc": "Combinação temível de fúria e resiliência sobrenatural." }
+      {
+        "id": "meio_orc_padrao",
+        "name": "Meio-Orc Guerreiro",
+        "bonus": {
+          "FOR": 2,
+          "CON": 1
+        },
+        "traits": [
+          "Resistência Implacável",
+          "Ataques Selvagens"
+        ],
+        "desc": "Combinação temível de fúria e resiliência sobrenatural."
+      }
     ],
     "Warforged": [
-      { "id": "warforged_padrao", "name": "Warforged Sentinela", "bonus": { "CON": 2, "FOR": 1 }, "traits": ["Proteção Integrada (+1 CA fixa)", "Resiliência do Construto"], "desc": "Feito de madeira, chapa de aço e magia pura." }
+      {
+        "id": "warforged_padrao",
+        "name": "Warforged Sentinela",
+        "bonus": {
+          "CON": 2
+        },
+        "choice": {
+          "count": 1,
+          "bonus": 1,
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "INT",
+            "SAB",
+            "CAR"
+          ]
+        },
+        "traits": [
+          "+1 em um outro atributo à escolha",
+          "Proteção Integrada (+1 CA fixa)",
+          "Resiliência do Construto"
+        ],
+        "desc": "Feito de madeira, chapa de aço e magia pura."
+      }
     ],
     "Tabaxi": [
-      { "id": "tabaxi_padrao", "name": "Tabaxi Caçador", "bonus": { "DES": 2, "CAR": 1 }, "traits": ["Agilidade Felina (dobra velocidade)", "Garras Gato", "Instintos de Gato"], "desc": "Velozes e cheios de truques." }
+      {
+        "id": "tabaxi_padrao",
+        "name": "Tabaxi Caçador",
+        "bonus": {
+          "DES": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Agilidade Felina (dobra velocidade)",
+          "Garras Gato",
+          "Instintos de Gato"
+        ],
+        "desc": "Velozes e cheios de truques."
+      }
     ],
     "Centauro": [
-      { "id": "centauro_padrao", "name": "Centauro Selvagem", "bonus": { "FOR": 2, "SAB": 1 }, "traits": ["Deslocamento 12m", "Cascos (1d6 + FOR)", "Investida"], "desc": "Espírito indomável com a potência de uma fera veloz." }
+      {
+        "id": "centauro_padrao",
+        "name": "Centauro Selvagem",
+        "bonus": {
+          "FOR": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "Deslocamento 12m",
+          "Cascos (1d6 + FOR)",
+          "Investida"
+        ],
+        "desc": "Espírito indomável com a potência de uma fera veloz."
+      }
     ],
     "Tortle": [
-      { "id": "tortle_padrao", "name": "Tortle Defensor", "bonus": { "FOR": 2, "SAB": 1 }, "traits": ["Casca Dura (CA Base 17 fixa)", "Garras (1d4)", "Prender Fôlego (1 hora)"], "desc": "Sábios e pacíficos guerreiros com blindagem natural." }
+      {
+        "id": "tortle_padrao",
+        "name": "Tortle Defensor",
+        "bonus": {
+          "FOR": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "Casca Dura (CA Base 17 fixa)",
+          "Garras (1d4)",
+          "Prender Fôlego (1 hora)"
+        ],
+        "desc": "Sábios e pacíficos guerreiros com blindagem natural."
+      }
+    ],
+    "Aarakocra": [
+      {
+        "id": "aarakocra_padrao",
+        "name": "Aarakocra Padrão",
+        "bonus": {
+          "DES": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "Voo (Velocidade de voo 15m)",
+          "Garras Afiadas (1d4 de dano cortante)",
+          "Asas dos Ventos"
+        ],
+        "desc": "Povo alado dos picos elevados, velozes mensageiros celestes."
+      }
+    ],
+    "Changeling": [
+      {
+        "id": "changeling_padrao",
+        "name": "Changeling Metamorfo",
+        "bonus": {
+          "CAR": 2
+        },
+        "choice": {
+          "count": 1,
+          "bonus": 1,
+          "distinct": true,
+          "options": [
+            "FOR",
+            "DES",
+            "CON",
+            "INT",
+            "SAB"
+          ]
+        },
+        "traits": [
+          "+1 em um outro atributo à escolha",
+          "Aparência Fluida (Mudar de forma física e voz à vontade)",
+          "Instintos de Metamorfo (+Proficiência em Enganação ou Intuição)",
+          "Disfarce Perfeito"
+        ],
+        "desc": "Mestres da espionagem capazes de assumir qualquer feição."
+      }
+    ],
+    "Dhampir": [
+      {
+        "id": "dhampir_padrao",
+        "name": "Dhampir Linhagem Sombria",
+        "bonus": {
+          "CON": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Andarilho das Trevas (Deslocamento 10,5m e escalar paredes sem as mãos)",
+          "Mordida Vampírica (Cura ou bônus no próximo teste)",
+          "Visão no Escuro Superior (18m)"
+        ],
+        "desc": "Herdeiros da noite com agilidade sobrenatural e sede controlada."
+      }
+    ],
+    "Reborn": [
+      {
+        "id": "reborn_padrao",
+        "name": "Reborn Renascido",
+        "bonus": {
+          "CON": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "Natureza Imortal (Vantagem em salvaguardas contra veneno e testes de morte)",
+          "Conhecimento de Vidas Passadas (+1d6 em testes de perícia)",
+          "Resiliência Sem Sono"
+        ],
+        "desc": "Almas que retornaram do limiar da morte com memórias arcanas."
+      }
+    ],
+    "Fada": [
+      {
+        "id": "fada_padrao",
+        "name": "Fada Feérica",
+        "bonus": {
+          "CAR": 2,
+          "DES": 1
+        },
+        "traits": [
+          "Voo Feérico (Deslocamento de voo 9m)",
+          "Magia Feérica (Truque Druidcraft, Fogo Feérico e Aumentar/Reduzir)",
+          "Ancestralidade Feérica (Vantagem contra encantamento)"
+        ],
+        "desc": "Seres alados mágicos espalhando encanto e ilusões pelo mundo."
+      }
+    ],
+    "Goblin": [
+      {
+        "id": "goblin_padrao",
+        "name": "Goblin Astuto",
+        "bonus": {
+          "DES": 2,
+          "CON": 1
+        },
+        "traits": [
+          "Fuga Ágil (Desengajar ou Esconder como Ação Bônus)",
+          "Fúria do Baixinho (Dano extra contra criaturas maiores)",
+          "Visão no Escuro 18m"
+        ],
+        "desc": "Sobreviventes velozes e especialistas em táticas de emboscada."
+      }
+    ],
+    "Kobold": [
+      {
+        "id": "kobold_padrao",
+        "name": "Kobold da Matilha",
+        "bonus": {
+          "DES": 2,
+          "INT": 1
+        },
+        "traits": [
+          "Táticas de Matilha (Vantagem em ataques se aliado estiver a 1,5m)",
+          "Súplica Grotesca (Distração tática para aliados)",
+          "Visão no Escuro 18m"
+        ],
+        "desc": "Répteis engenhosos altamente eficientes em trabalho de equipe."
+      }
+    ],
+    "Kenku": [
+      {
+        "id": "kenku_padrao",
+        "name": "Kenku Mímico",
+        "bonus": {
+          "DES": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "Mímica Perfeita (Imitar qualquer som, voz ou ruído à perfeição)",
+          "Especialista em Falsificação (Vantagem na criação de cópias falsas)",
+          "Lembrança Apurada"
+        ],
+        "desc": "Corvos astutos mestres da duplicata visual e sonora."
+      }
+    ],
+    "Tritão": [
+      {
+        "id": "tritao_padrao",
+        "name": "Tritão Guardião das Profundezas",
+        "bonus": {
+          "FOR": 1,
+          "CON": 1,
+          "CAR": 1
+        },
+        "traits": [
+          "Anfíbio (Respirar ar e água e Nado 9m)",
+          "Controle sobre Ar e Água (Magias de manipulação de água e neblina)",
+          "Emissário do Mar",
+          "Resistência a Frio"
+        ],
+        "desc": "Nobres sentinelas oceânicos dotados de magia marinha."
+      }
+    ],
+    "Leonin": [
+      {
+        "id": "leonin_padrao",
+        "name": "Leonin Orgulhoso",
+        "bonus": {
+          "CON": 2,
+          "FOR": 1
+        },
+        "traits": [
+          "Rugido Assustador (Ação bônus para amedrontar em área)",
+          "Garras Cortantes (1d4 + FOR cortante)",
+          "Deslocamento Ágil (10,5m)",
+          "Visão no Escuro 18m"
+        ],
+        "desc": "Guerreiros felinos majestosos que paralisam com seu rugido."
+      }
+    ],
+    "Sátiro": [
+      {
+        "id": "satiro_padrao",
+        "name": "Sátiro Festivo",
+        "bonus": {
+          "CAR": 2,
+          "DES": 1
+        },
+        "traits": [
+          "Resistência Mágica (Vantagem em todas as salvaguardas contra magias)",
+          "Saltos Feéricos (+1d8 m de distância nos saltos)",
+          "Chifres (1d6 perfurante)",
+          "Deslocamento Ágil (10,5m)"
+        ],
+        "desc": "Espíritos livres feéricos com defesa mágica inabalável."
+      }
+    ],
+    "Harengon": [
+      {
+        "id": "harengon_padrao",
+        "name": "Harengon Saltador",
+        "bonus": {
+          "DES": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "Salto de Coelho (Ação bônus para pular sem provocar ataque de oportunidade)",
+          "Prontidão Harengon (+Bônus de Proficiência na Iniciativa)",
+          "Sorte de Pé de Coelho (Bônus em salvaguardas de DES falhas)"
+        ],
+        "desc": "Povo coelho com reflexos instantâneos e iniciativa imbatível."
+      }
+    ],
+    "Loxodon": [
+      {
+        "id": "loxodon_padrao",
+        "name": "Loxodon Resiliente",
+        "bonus": {
+          "CON": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "Armadura Natural (CA Base = 12 + Modificador de CON)",
+          "Tromba Loxodon (Membro extra para manipular objetos e agarrar)",
+          "Serenidade Loxodon (Vantagem contra Amedrontado e Enfeitiçado)"
+        ],
+        "desc": "Gigantes sábios com couro pedroso altamente resistente."
+      }
+    ],
+    "Yuan-ti": [
+      {
+        "id": "yuanti_padrao",
+        "name": "Yuan-ti Puro-Sangue",
+        "bonus": {
+          "CAR": 2,
+          "INT": 1
+        },
+        "traits": [
+          "Resistência Mágica (Vantagem contra feitiços e efeitos mágicos)",
+          "Resiliência Venenosa (Imunidade a dano e condição Envenenado)",
+          "Magia Inata de Serpente (Rajada de Veneno e Sugestão)"
+        ],
+        "desc": "Herdeiros serpente com imunidade a veneno e barreira arcana."
+      }
+    ],
+    "Genasi": [
+      {
+        "id": "genasi_fogo",
+        "name": "Genasi do Fogo",
+        "bonus": {
+          "CON": 2,
+          "INT": 1
+        },
+        "traits": [
+          "Resistência a Fogo",
+          "Visão no Escuro 18m (tons de vermelho)",
+          "Magia Inata: Produzir Chama e Mãos Flamejantes"
+        ],
+        "desc": "Carregam o fogo e a energia vulcânica em suas veias."
+      },
+      {
+        "id": "genasi_agua",
+        "name": "Genasi da Água",
+        "bonus": {
+          "CON": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "Resistência a Ácido",
+          "Anfíbio e Nado 9m",
+          "Magia Inata: Moldar Água e Criar ou Destruir Água"
+        ],
+        "desc": "Fluem com a calmaria e a tempestade dos oceanos elementais."
+      },
+      {
+        "id": "genasi_terra",
+        "name": "Genasi da Terra",
+        "bonus": {
+          "CON": 2,
+          "FOR": 1
+        },
+        "traits": [
+          "Andarilho da Terra (Ignora terreno difícil de pedra ou terra)",
+          "Magia Inata: Passos Sem Pegadas e Pele de Pedra"
+        ],
+        "desc": "Sólidos e inabaláveis como as montanhas de pedra."
+      },
+      {
+        "id": "genasi_ar",
+        "name": "Genasi do Ar",
+        "bonus": {
+          "CON": 2,
+          "DES": 1
+        },
+        "traits": [
+          "Prender Fôlego Indefinidamente (Não sufoca enquanto estiver consciente)",
+          "Resistência a Relâmpago",
+          "Magia Inata: Levitação"
+        ],
+        "desc": "Leves e velozes guiados pelas correntes dos ventos."
+      }
+    ],
+    "Githyanki": [
+      {
+        "id": "githyanki_padrao",
+        "name": "Githyanki Guerreiro Astral",
+        "bonus": {
+          "FOR": 2,
+          "INT": 1
+        },
+        "traits": [
+          "Treinamento Astral (Proficiência com Armaduras Leves/Médias e Espadas)",
+          "Poder Psiônico (Mãos Mágicas, Salto e Passo Nebuloso)"
+        ],
+        "desc": "Conquistadores do Plano Astral e caçadores marciais de mentes."
+      }
+    ],
+    "Githzerai": [
+      {
+        "id": "githzerai_padrao",
+        "name": "Githzerai Monge do Limbo",
+        "bonus": {
+          "SAB": 2,
+          "INT": 1
+        },
+        "traits": [
+          "Mente Impenetrável (Vantagem contra ficar Amedrontado ou Enfeitiçado)",
+          "Disciplina Psiônica (Mãos Mágicas, Escudo Arcano e Ver o Invisível)"
+        ],
+        "desc": "Filósofos e monges com foco psíquico de ferro."
+      }
+    ],
+    "Plasmoide": [
+      {
+        "id": "plasmoid_padrao",
+        "name": "Plasmoide Amorfo",
+        "bonus": {
+          "CON": 2,
+          "FOR": 1
+        },
+        "traits": [
+          "Forma Amorfa (Espremer em frestas de 2,5cm e vantagem para escapar de agarrões)",
+          "Prender a Respiração (1 hora)",
+          "Pseudópode (Membro extra para alcançar e puxar objetos)"
+        ],
+        "desc": "Seres gelatinosos adaptáveis capazes de moldar sua estrutura."
+      }
+    ],
+    "Thri-kreen": [
+      {
+        "id": "thrikreen_padrao",
+        "name": "Thri-kreen do Deserto",
+        "bonus": {
+          "DES": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "Carapaça Camaleônica (CA Base 13 + DES e vantagem em Furtividade)",
+          "Braços Secundários (Empunhar armas leves ou escudos extras)",
+          "Telepatia do Bando (18m)",
+          "Sem Sono"
+        ],
+        "desc": "Insetoides com quatro braços e camuflagem natural perfeita."
+      }
+    ],
+    "Owlin": [
+      {
+        "id": "owlin_padrao",
+        "name": "Owlin Noturno",
+        "bonus": {
+          "DES": 2,
+          "SAB": 1
+        },
+        "traits": [
+          "Voo Silencioso (Deslocamento de voo igual ao deslocamento terrestre)",
+          "Plumas Silenciosas (Proficiência na perícia Furtividade)",
+          "Visão no Escuro Superior (36m)"
+        ],
+        "desc": "Corujas humanoides silenciosas com visão noturna aguçadíssima."
+      }
+    ],
+    "Shifter": [
+      {
+        "id": "shifter_caminhante",
+        "name": "Caminhante da Besta (Beasthide)",
+        "bonus": {
+          "CON": 2,
+          "FOR": 1
+        },
+        "traits": [
+          "Transformação Bestial (+1d6 + Nível em HP temporário e +1 CA)",
+          "Proficiência em Acrobacia ou Atletismo"
+        ],
+        "desc": "Resiliência bestial reforçando a pele na batalha."
+      },
+      {
+        "id": "shifter_dente_longo",
+        "name": "Dente Longo (Longtooth)",
+        "bonus": {
+          "FOR": 2,
+          "DES": 1
+        },
+        "traits": [
+          "Transformação Bestial (Ataque de mordida como Ação Bônus 1d6 + FOR)",
+          "Instintos Caçadores"
+        ],
+        "desc": "Presas letais e ferocidade implacável no corpo a corpo."
+      },
+      {
+        "id": "shifter_passo_rapido",
+        "name": "Passo Rápido (Swiftstride)",
+        "bonus": {
+          "DES": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Deslocamento Ágil (+3m)",
+          "Transformação Bestial (Passo reativo de 3m sem ataque de oportunidade ao ser atacado)"
+        ],
+        "desc": "Reflexos instantâneos e agilidade felina evaziva."
+      },
+      {
+        "id": "shifter_cacador",
+        "name": "Caçador Noturno (Wildhunt)",
+        "bonus": {
+          "SAB": 2,
+          "DES": 1
+        },
+        "traits": [
+          "Transformação Bestial (Vantagem em testes de Sabedoria e inimigos a até 9m não têm vantagem contra você)",
+          "Farol de Rastreio"
+        ],
+        "desc": "Sentidos predatórios impossíveis de pegar desprevenidos."
+      }
+    ],
+    "Kalashtar": [
+      {
+        "id": "kalashtar_padrao",
+        "name": "Kalashtar Telepata",
+        "bonus": {
+          "SAB": 2,
+          "CAR": 1
+        },
+        "traits": [
+          "Vínculo Mental (Telepatia 18m sem precisar compartilhar idioma)",
+          "Disciplina de Espírito (Vantagem em salvaguardas de Sabedoria)",
+          "Mente Dupla (Resistência permanente a dano psíquico)"
+        ],
+        "desc": "Almas duplamente ligadas ao plano dos sonhos com forte barreira psíquica."
+      }
+    ],
+    "Minotauro": [
+      {
+        "id": "minotauro_padrao",
+        "name": "Minotauro do Labirinto",
+        "bonus": {
+          "FOR": 2,
+          "CON": 1
+        },
+        "traits": [
+          "Chifres (Ataque desarmado 1d6 + FOR perfurante)",
+          "Arremetida com Chifres (Ação Bônus para empurrar alvo 3m após ataque)",
+          "Presença Imponente (Proficiência em Intimidação)"
+        ],
+        "desc": "Gigantes musculosos focados em chifradas devastadoras."
+      }
+    ],
+    "Firbolg": [
+      {
+        "id": "firbolg_padrao",
+        "name": "Firbolg Guardião",
+        "bonus": {
+          "SAB": 2,
+          "FOR": 1
+        },
+        "traits": [
+          "Magia dos Firbolg (Detectar Magia e Disfarce-se inatos)",
+          "Passo Escondido (Invisibilidade como Ação Bônus até o fim do turno)",
+          "Discurso com Feras e Folhas"
+        ],
+        "desc": "Guardiões druídicos gentis e furtivos das florestas ancestrais."
+      }
+    ],
+    "Bugbear": [
+      {
+        "id": "bugbear_padrao",
+        "name": "Bugbear Emboscador",
+        "bonus": {
+          "FOR": 2,
+          "DES": 1
+        },
+        "traits": [
+          "Braços Longos (+1,5m de alcance em ataques corpo-a-corpo no seu turno)",
+          "Ataque Surpresa (+2d6 de dano no primeiro turno de combate contra quem não agiu)",
+          "Furtividade Nativa e Visão no Escuro 18m"
+        ],
+        "desc": "Predadores gigantes com alcance e dano de surpresa impressionantes."
+      }
+    ],
+    "Hobgoblin": [
+      {
+        "id": "hobgoblin_padrao",
+        "name": "Hobgoblin da Legião",
+        "bonus": {
+          "CON": 2,
+          "INT": 1
+        },
+        "traits": [
+          "Treinamento Marcial de Legião",
+          "Salvaguarda do Destino (Bônus igual ao número de aliados próximos em rolagens que falhar)",
+          "Visão no Escuro 18m"
+        ],
+        "desc": "Estrategistas militares onde a união do grupo garante a vitória."
+      }
     ]
   },
   "SUBCLASSES": {
     "Guerreiro": [
-      { "name": "Campeão", "traits": ["Crítico Aprimorado (19-20)", "Vigor Notável"], "desc": "Força física pura e letalidade marcial extrema." },
-      { "name": "Mestre de Batalha", "traits": ["Dados de Superioridade", "Manobras marciais"], "desc": "Tático de combate versado em derrubar, desarmar e flanquear." },
-      { "name": "Cavaleiro Arcano", "traits": ["Magias Arcanas", "Elo de Arma"], "desc": "Fusão perfeita de espada de aço e feitiços arcanos." },
-      { "name": "Cavaleiro Rúnico", "traits": ["Inscrições de Runas", "Gigantismo Mágico"], "desc": "Canaliza as runas gigantes para aumentar seu tamanho e força." },
-      { "name": "Samurai", "traits": ["Espírito de Luta", "Cortes Elegantes"], "desc": "Determinação inabalável focada em ataques velozes e precisos." },
-      { "name": "Cavaleiro Psiônico", "traits": ["Poderes Telecinéticos", "Golpes Psiônicos"], "desc": "Utiliza energia mental para se defender e desferir golpes à distância." },
-      { "name": "Eco Knight", "traits": ["Eco Temporal", "Transposição de Sombras"], "desc": "Invoca manifestações de linhas temporais alternativas para lutar ao seu lado." }
+      {
+        "name": "Campeão",
+        "traits": [
+          "Crítico Aprimorado (19-20)",
+          "Vigor Notável"
+        ],
+        "desc": "Força física pura e letalidade marcial extrema."
+      },
+      {
+        "name": "Mestre de Batalha",
+        "traits": [
+          "Dados de Superioridade",
+          "Manobras Marciais"
+        ],
+        "desc": "Tático de combate versado em derrubar, desarmar e flanquear."
+      },
+      {
+        "name": "Cavaleiro Arcano",
+        "traits": [
+          "Magias Arcanas",
+          "Elo de Arma"
+        ],
+        "desc": "Fusão perfeita de espada de aço e feitiços arcanos."
+      },
+      {
+        "name": "Cavaleiro Rúnico",
+        "traits": [
+          "Inscrições de Runas",
+          "Gigantismo Mágico"
+        ],
+        "desc": "Canaliza as runas gigantes para aumentar seu tamanho e força."
+      },
+      {
+        "name": "Samurai",
+        "traits": [
+          "Espírito de Luta",
+          "Cortes Elegantes"
+        ],
+        "desc": "Determinação inabalável focada em ataques velozes e precisos."
+      },
+      {
+        "name": "Cavaleiro Psiônico",
+        "traits": [
+          "Poderes Telecinéticos",
+          "Golpes Psiônicos"
+        ],
+        "desc": "Utiliza energia mental para se defender e desferir golpes à distância."
+      },
+      {
+        "name": "Cavaleiro do Eco",
+        "traits": [
+          "Eco Temporal",
+          "Transposição de Sombras"
+        ],
+        "desc": "Invoca manifestações de linhas temporais alternativas para lutar ao seu lado."
+      },
+      {
+        "name": "Arqueiro Arcano",
+        "traits": [
+          "Tiro Arcano",
+          "Flecha Curva"
+        ],
+        "desc": "Imbui flechas com magia élfica ancestral."
+      },
+      {
+        "name": "Cavaleiro (Cavalier)",
+        "traits": [
+          "Marca Inabalável",
+          "Defesa nas Montarias"
+        ],
+        "desc": "Guardiões montados inabaláveis que protegem seus aliados."
+      },
+      {
+        "name": "Mestre de Batalha",
+        "traits": [
+          "Dados de Superioridade",
+          "Manobras marciais"
+        ],
+        "desc": "Tático de combate versado em derrubar, desarmar e flanquear."
+      }
     ],
     "Mago": [
-      { "name": "Abjuração", "traits": ["Envoltório Arcano", "Abjuração Projetada"], "desc": "Mestre das barreiras protetoras e selamentos mágicos." },
-      { "name": "Adivinhação", "traits": ["Augúrio Notável (Portento)", "Terceiro Olho"], "desc": "Vê o futuro e altera o destino rolando dados de antemão." },
-      { "name": "Conjuração", "traits": ["Conjuração Menor", "Translocação Benigna"], "desc": "Materializa objetos do nada e invoca criaturas dos planos." },
-      { "name": "Encantamento", "traits": ["Olhar Hipnótico", "Encantamento Dividido"], "desc": "Dobra a mente de inimigos com palavras e olhares doces." },
-      { "name": "Evocação", "traits": ["Esculpir Feitiços", "Evocação Potencializada"], "desc": "Cria explosões mágicas massivas sem ferir seus aliados próximos." },
-      { "name": "Ilusão", "traits": ["Ilusão Menor Melhorada", "Ilusões Maleáveis"], "desc": "Engana os sentidos projetando imagens e sons tridimensionais." },
-      { "name": "Necromancia", "traits": ["Colheita Sombria", "Servos Mortos-Vivos"], "desc": "Manipula a energia vital e ergue exércitos de esqueletos." },
-      { "name": "Transmutação", "traits": ["Alquimia Menor", "Pedra do Transmutador"], "desc": "Altera as propriedades da matéria física à sua vontade." },
-      { "name": "Canto das Lâminas", "traits": ["Canção da Lâmina", "Treinamento Cantora"], "desc": "Magos elfos marciais que combinam esgrima ágil com magia." }
+      {
+        "name": "Abjuração",
+        "traits": [
+          "Envoltório Arcano",
+          "Abjuração Projetada"
+        ],
+        "desc": "Mestre das barreiras protetoras e selamentos mágicos."
+      },
+      {
+        "name": "Adivinhação",
+        "traits": [
+          "Augúrio Notável (Portento)",
+          "Terceiro Olho"
+        ],
+        "desc": "Vê o futuro e altera o destino rolando dados de antemão."
+      },
+      {
+        "name": "Conjuração",
+        "traits": [
+          "Conjuração Menor",
+          "Translocação Benigna"
+        ],
+        "desc": "Materializa objetos do nada e invoca criaturas dos planos."
+      },
+      {
+        "name": "Encantamento",
+        "traits": [
+          "Olhar Hipnótico",
+          "Encantamento Dividido"
+        ],
+        "desc": "Dobra a mente de inimigos com palavras e olhares doces."
+      },
+      {
+        "name": "Evocação",
+        "traits": [
+          "Esculpir Feitiços",
+          "Evocação Potencializada"
+        ],
+        "desc": "Cria explosões mágicas massivas sem ferir seus aliados próximos."
+      },
+      {
+        "name": "Ilusão",
+        "traits": [
+          "Ilusão Menor Melhorada",
+          "Ilusões Maleáveis"
+        ],
+        "desc": "Engana os sentidos projetando imagens e sons tridimensionais."
+      },
+      {
+        "name": "Necromancia",
+        "traits": [
+          "Colheita Sombria",
+          "Servos Mortos-Vivos"
+        ],
+        "desc": "Manipula a energia vital e ergue exércitos de esqueletos."
+      },
+      {
+        "name": "Transmutação",
+        "traits": [
+          "Alquimia Menor",
+          "Pedra do Transmutador"
+        ],
+        "desc": "Altera as propriedades da matéria física à sua vontade."
+      },
+      {
+        "name": "Canto das Lâminas",
+        "traits": [
+          "Canção da Lâmina",
+          "Treinamento Cantora"
+        ],
+        "desc": "Magos elfos marciais que combinam esgrima ágil com magia."
+      },
+      {
+        "name": "Magia de Guerra",
+        "traits": [
+          "Deflexão Arcana",
+          "Surto Tático"
+        ],
+        "desc": "Mescla abjuração e evocação para dominar o campo de batalha."
+      },
+      {
+        "name": "Ordem dos Escribas",
+        "traits": [
+          "Pena de Mago",
+          "Despertar do Grimório"
+        ],
+        "desc": "Eruditos obcecados por livros que conseguem alterar as fórmulas arcanas."
+      },
+      {
+        "name": "Graviturgia",
+        "traits": [
+          "Ajustar Densidade",
+          "Poço Gravitacional"
+        ],
+        "desc": "Controla a gravidade, aumentando ou diminuindo o peso e movimentação."
+      },
+      {
+        "name": "Cronurgia",
+        "traits": [
+          "Mudança Temporal",
+          "Momentum Estável"
+        ],
+        "desc": "Magia temporal que altera o fluxo do tempo e resultados imediatos."
+      }
     ],
     "Bárbaro": [
-      { "name": "Caminho do Berserker", "traits": ["Frenesi", "Fúria Desalmada"], "desc": "Entrega total à fúria com ataques extras massivos." },
-      { "name": "Caminho do Coração Selvagem", "traits": ["Aspecto de Fera", "Comunhão Totêmica"], "desc": "Invoca o espírito protetor do Urso, Águia ou Lobo." },
-      { "name": "Caminho da Besta", "traits": ["Garras/Mordida Selvagem", "Salto Bestial"], "desc": "Sofre mutações físicas assumindo feições e armas de uma fera." },
-      { "name": "Caminho do Gigante", "traits": ["Crescimento Elemental", "Arremesso Poderoso"], "desc": "Cresce ao tamanho de gigantes imbuindo sua arma com elementos cósmicos." }
+      {
+        "name": "Caminho do Berserker",
+        "traits": [
+          "Frenesi",
+          "Fúria Desalmada"
+        ],
+        "desc": "Entrega total à fúria com ataques extras massivos (à custa de exaustão)."
+      },
+      {
+        "name": "Caminho do Coração Selvagem (Totem Warrior)",
+        "traits": [
+          "Aspecto de Fera",
+          "Comunhão Totêmica"
+        ],
+        "desc": "Invoca o espírito protetor de animais (como Resistência de Urso)."
+      },
+      {
+        "name": "Caminho da Besta",
+        "traits": [
+          "Forma da Besta",
+          "Salto Bestial"
+        ],
+        "desc": "Sofre mutações físicas, manifestando garras, caudas e mandíbulas letais."
+      },
+      {
+        "name": "Caminho do Gigante",
+        "traits": [
+          "Poderio de Gigante",
+          "Arremesso Elemental"
+        ],
+        "desc": "Cresce em combate, arremessando aliados e armas imbuídas de elementos."
+      },
+      {
+        "name": "Caminho do Zelote",
+        "traits": [
+          "Golpes Divinos",
+          "Guerreiro Imortal"
+        ],
+        "desc": "Canaliza o poder divino em combate, sendo quase impossível de matar."
+      },
+      {
+        "name": "Caminho do Guardião Ancestral",
+        "traits": [
+          "Protetores Ancestrais",
+          "Escudo Espiritual"
+        ],
+        "desc": "Invoca os espíritos de seus antepassados para proteger seus aliados."
+      },
+      {
+        "name": "Caminho do Arauto da Tempestade",
+        "traits": [
+          "Aura da Tempestade",
+          "Alma da Tempestade"
+        ],
+        "desc": "Emana uma aura elementar (fogo, gelo ou raio) enquanto estiver em fúria."
+      },
+      {
+        "name": "Caminho da Magia Selvagem",
+        "traits": [
+          "Surto de Magia Selvagem",
+          "Atenção Mágica"
+        ],
+        "desc": "Sua fúria canaliza magia errática e imprevisível que afeta o campo de batalha."
+      }
     ],
     "Bardo": [
-      { "name": "Colégio do Conhecimento", "traits": ["Segredos Mágicos", "Palavras Cortantes"], "desc": "Colecionador de segredos e magias de todas as classes." },
-      { "name": "Colégio da Bravura", "traits": ["Inspiração de Combate", "Ataque Extra"], "desc": "Bardos guerreiros cantando contos de glória no front." },
-      { "name": "Colégio das Espadas", "traits": ["Florescer Marcial", "Estilo de Duelo"], "desc": "Malabaristas de lâminas ágeis com truques acrobáticos." }
+      {
+        "name": "Colégio do Conhecimento",
+        "traits": [
+          "Segredos Mágicos Adicionais",
+          "Palavras Cortantes"
+        ],
+        "desc": "Sábios eruditos que furtam feitiços de outras classes."
+      },
+      {
+        "name": "Colégio da Bravura",
+        "traits": [
+          "Inspiração de Combate",
+          "Ataque Extra"
+        ],
+        "desc": "Bardos marciais que lutam no front inspirando com fúria e cantos."
+      },
+      {
+        "name": "Colégio das Espadas",
+        "traits": [
+          "Florescer Marcial",
+          "Estilo de Duelo"
+        ],
+        "desc": "Acrobatas e malabaristas de lâminas rápidos e mortais."
+      },
+      {
+        "name": "Colégio do Glamour",
+        "traits": [
+          "Manto de Inspiração",
+          "Aparência Majestosa"
+        ],
+        "desc": "Usam magia feérica encantadora para fascinar e dominar os inimigos."
+      },
+      {
+        "name": "Colégio dos Sussurros",
+        "traits": [
+          "Lâmina Psíquica",
+          "Palavras de Terror"
+        ],
+        "desc": "Espiões sombrios que utilizam medo, segredos e veneno mental."
+      },
+      {
+        "name": "Colégio da Criação",
+        "traits": [
+          "Canção da Criação",
+          "Performance Animada"
+        ],
+        "desc": "Criadores capazes de manifestar objetos mágicos com sua voz."
+      },
+      {
+        "name": "Colégio da Eloquência",
+        "traits": [
+          "Palavras de Prata",
+          "Desestabilizar"
+        ],
+        "desc": "Mestres da oratória, incapazes de falhar criticamente em conversas."
+      }
     ],
     "Clérigo": [
-      { "name": "Domínio da Vida", "traits": ["Discípulo da Vida", "Cura Suprema"], "desc": "Foco absoluto em preservar a vida dos aliados." },
-      { "name": "Domínio da Luz", "traits": ["Clarão Radiante", "Corona de Chamas"], "desc": "Queima as sombras invocando chamas solares purificadoras." },
-      { "name": "Domínio da Guerra", "traits": ["Ataque do Sacerdote", "Golpe Guiado"], "desc": "Clérigos marciais portando martelos de guerra e armadura de placas." },
-      { "name": "Domínio da Tempestade", "traits": ["Ira da Tempestade", "Fúria Destrutiva"], "desc": "Conduz o poder devastador dos raios e trovões." },
-      { "name": "Domínio do Crepúsculo", "traits": ["Aura do Crepúsculo", "Olhos da Noite"], "desc": "Oferece santuário e proteção nas sombras e passagens." }
+      {
+        "name": "Domínio da Vida",
+        "traits": [
+          "Discípulo da Vida",
+          "Cura Suprema"
+        ],
+        "desc": "Foco absoluto em preservar a vida dos aliados com eficiência máxima."
+      },
+      {
+        "name": "Domínio da Luz",
+        "traits": [
+          "Clarão Radiante",
+          "Corona de Chamas"
+        ],
+        "desc": "Queima as sombras invocando chamas solares purificadoras."
+      },
+      {
+        "name": "Domínio da Guerra",
+        "traits": [
+          "Ataque do Sacerdote",
+          "Golpe Guiado"
+        ],
+        "desc": "Clérigos marciais portando armaduras pesadas e bênçãos de combate."
+      },
+      {
+        "name": "Domínio da Tempestade",
+        "traits": [
+          "Ira da Tempestade",
+          "Fúria Destrutiva"
+        ],
+        "desc": "Conduz o poder devastador dos raios, trovões e tempestades."
+      },
+      {
+        "name": "Domínio do Crepúsculo",
+        "traits": [
+          "Santuário do Crepúsculo",
+          "Olhos da Noite"
+        ],
+        "desc": "Concede HP temporário contínuo e voo dentro de uma esfera de proteção."
+      },
+      {
+        "name": "Domínio da Forja",
+        "traits": [
+          "Bênção da Forja",
+          "Resistência ao Fogo"
+        ],
+        "desc": "Artífices divinos que encantam armas e armaduras diariamente."
+      },
+      {
+        "name": "Domínio da Sepultura",
+        "traits": [
+          "Círculo da Mortalidade",
+          "Caminho para o Túmulo"
+        ],
+        "desc": "Protetores contra a morte que maximizam a cura para os caídos."
+      },
+      {
+        "name": "Domínio da Ordem",
+        "traits": [
+          "Voz de Autoridade",
+          "Comando de Ordem"
+        ],
+        "desc": "Incitam aliados a atacar fora do turno e forçam a submissão de inimigos."
+      },
+      {
+        "name": "Domínio da Paz",
+        "traits": [
+          "Vínculo Fortalecedor",
+          "Bálsamo da Paz"
+        ],
+        "desc": "Unem aliados com laços mágicos, distribuindo dano e curando em área."
+      },
+      {
+        "name": "Domínio da Enganação",
+        "traits": [
+          "Bênção do Malandro",
+          "Duplicidade Invocada"
+        ],
+        "desc": "Senhores das ilusões, disfarces e táticas furtivas divinas."
+      },
+      {
+        "name": "Domínio do Conhecimento",
+        "traits": [
+          "Bênção do Conhecimento",
+          "Visão do Passado"
+        ],
+        "desc": "Eruditos abençoados com perícias vastas e capacidades investigativas."
+      },
+      {
+        "name": "Domínio da Natureza",
+        "traits": [
+          "Acólito da Natureza",
+          "Amoldar Elementos"
+        ],
+        "desc": "Guardiões rústicos que comandam feras e dobram as defesas elementais."
+      }
     ],
     "Druida": [
-      { "name": "Círculo da Lua", "traits": ["Forma Selvagem de Combate", "Formas Elementais"], "desc": "Transforma-se rapidamente em feras lendárias e elementais." },
-      { "name": "Círculo da Terra", "traits": ["Recuperação Natural", "Sintonia Terrena"], "desc": "Guardião da magia dos biomas e florestas profundas." },
-      { "name": "Círculo das Estrelas", "traits": ["Forma Estrelada", "Mapa Cósmico"], "desc": "Canaliza as constelações para guiar curas e tiros de luz." }
+      {
+        "name": "Círculo da Lua",
+        "traits": [
+          "Forma Selvagem de Combate",
+          "Feras CR Mais Altos"
+        ],
+        "desc": "Mestres supremos de metamorfose em feras perigosas no calor da batalha."
+      },
+      {
+        "name": "Círculo da Terra",
+        "traits": [
+          "Recuperação Natural",
+          "Sintonia Terrena"
+        ],
+        "desc": "Magos da natureza especializados no terreno de onde vêm."
+      },
+      {
+        "name": "Círculo das Estrelas",
+        "traits": [
+          "Forma Estrelada",
+          "Mapa Cósmico"
+        ],
+        "desc": "Canaliza constelações (Arqueiro, Dragão, Cálice) para luz e destruição."
+      },
+      {
+        "name": "Círculo dos Esporos",
+        "traits": [
+          "Halo de Esporos",
+          "Entidade Simbiótica"
+        ],
+        "desc": "Comandam fungos e decadência para ganhar HP temporário e erguer zumbis."
+      },
+      {
+        "name": "Círculo dos Pastores",
+        "traits": [
+          "Espírito Totêmico",
+          "Vínculo Invocador"
+        ],
+        "desc": "Comandam fadas e espíritos da natureza em bando para dominar o mapa."
+      },
+      {
+        "name": "Círculo das Chamas da Alma",
+        "traits": [
+          "Invocar Espírito de Fogo",
+          "Laço Ardente"
+        ],
+        "desc": "Comandam um companheiro elemental ardente de destruição e cura."
+      },
+      {
+        "name": "Círculo dos Sonhos",
+        "traits": [
+          "Bálsamo da Corte Feérica",
+          "Passos Ocultos"
+        ],
+        "desc": "Magia das fadas para curas massivas como ações bônus e teletransportes."
+      }
     ],
     "Feiticeiro": [
-      { "name": "Linhagem Dracônica", "traits": ["Resistência Dracônica", "Asas Dracônicas"], "desc": "Sangue dracônico conferindo escamas duras e sopro elemental." },
-      { "name": "Magia Selvagem", "traits": ["Surto Selvagem", "Maré de Caos"], "desc": "Magia caótica instável gerando efeitos imprevisíveis." },
-      { "name": "Mente Aberrante", "traits": ["Defesas Psíquicas", "Conjuração Psíquica"], "desc": "Poder psíquico oriundo do Reino Distante e de contatos alienígenas." }
+      {
+        "name": "Linhagem Dracônica",
+        "traits": [
+          "Resistência Dracônica",
+          "Asas Dracônicas"
+        ],
+        "desc": "Poder ancestral conferindo resistência elemental e armadura de escamas."
+      },
+      {
+        "name": "Magia Selvagem",
+        "traits": [
+          "Surto Selvagem",
+          "Maré de Caos"
+        ],
+        "desc": "Poder imprevisível rolando tabelas caóticas de efeitos inesperados."
+      },
+      {
+        "name": "Mente Aberrante",
+        "traits": [
+          "Conjuração Psíquica",
+          "Revelação Alienígena"
+        ],
+        "desc": "Poderes psíquicos bizarros forjados pelas aberrações e Reinos Distantes."
+      },
+      {
+        "name": "Alma Divina",
+        "traits": [
+          "Magia Divina",
+          "Favorecido pelos Deuses"
+        ],
+        "desc": "Sangue de anjos permitindo a escolha de feitiços de clérigo."
+      },
+      {
+        "name": "Feitiçaria das Sombras",
+        "traits": [
+          "Olhos da Escuridão",
+          "Sabujo dos Maus Agouros"
+        ],
+        "desc": "Criaturas da penumbra que invocam lobos sombrios e evitam a morte."
+      },
+      {
+        "name": "Feitiçaria da Tempestade",
+        "traits": [
+          "Magia dos Ventos",
+          "Fúria da Tempestade"
+        ],
+        "desc": "Voo rasante livre de Oportunidade a cada magia e danos elétricos."
+      },
+      {
+        "name": "Alma Mecânica (Clockwork)",
+        "traits": [
+          "Equilíbrio Rígido",
+          "Bastião da Lei"
+        ],
+        "desc": "Ordem absoluta, capaz de negar vantagens ou desvantagens e criar escudos."
+      }
     ],
     "Bruxo": [
-      { "name": "O Corruptor (Fiend)", "traits": ["Bênção do Sombrio", "Passo no Inferno"], "desc": "Pacto selado com demônios focado em destruição por fogo." },
-      { "name": "O Grande Antigo", "traits": ["Telepatia Desperta", "Escudo Mental"], "desc": "Ligado a entidades de loucura de além das estrelas." },
-      { "name": "A Lâmina Maldita (Hexblade)", "traits": ["Maldição da Lâmina", "Guerreiro do Pacto"], "desc": "Guerreiro conjurador cujas armas contêm espíritos sombrios." }
+      {
+        "name": "O Corruptor (Fiend)",
+        "traits": [
+          "Bênção do Sombrio",
+          "Passo no Inferno"
+        ],
+        "desc": "Pacto com demônios, recuperando vida ao matar inimigos e invocando fogo."
+      },
+      {
+        "name": "O Grande Antigo (Great Old One)",
+        "traits": [
+          "Telepatia Desperta",
+          "Escudo Mental"
+        ],
+        "desc": "Aliado de horrores eldritchs para telepatia, ilusão e loucura inata."
+      },
+      {
+        "name": "A Lâmina Maldita (Hexblade)",
+        "traits": [
+          "Guerreiro do Pacto",
+          "Maldição da Lâmina"
+        ],
+        "desc": "Lutam usando Carisma em vez de Força, focados em dano crítico melee."
+      },
+      {
+        "name": "O Celestial",
+        "traits": [
+          "Luz Curativa",
+          "Resistência Radiante"
+        ],
+        "desc": "Pacto com anjos permitindo curar à distância com ações bônus."
+      },
+      {
+        "name": "O Arquifada",
+        "traits": [
+          "Presença Feérica",
+          "Fuga Nebulosa"
+        ],
+        "desc": "Encantos das fadas focados em charme, terror e teletransporte reativo."
+      },
+      {
+        "name": "O Insondável (Fathomless)",
+        "traits": [
+          "Tentáculos das Profundezas",
+          "Presente do Oceano"
+        ],
+        "desc": "Invoca tentáculos sombrios que atacam e defendem o grupo ativamente."
+      },
+      {
+        "name": "O Imortal (Undying/Undead)",
+        "traits": [
+          "Forma do Pavor",
+          "Resistir à Morte"
+        ],
+        "desc": "Transformam-se em visões de terror necrótico assustando os inimigos."
+      },
+      {
+        "name": "O Gênio",
+        "traits": [
+          "Receptáculo do Gênio",
+          "Desejo Limitado"
+        ],
+        "desc": "Pacto elemental concedendo voo, repouso num anel mágico e desejos."
+      }
     ],
     "Monge": [
-      { "name": "Caminho da Mão Aberta", "traits": ["Rajada de Golpes Controladora", "Integridade Física"], "desc": "Especialista em derrubar, empurrar e atordoar com os punhos." },
-      { "name": "Caminho das Sombras", "traits": ["Passo das Sombras", "Artes da Sombra"], "desc": "Guerreiros silenciosos movendo-se pelas sombras." },
-      { "name": "Caminho da Misericórdia", "traits": ["Toque de Cura", "Toque de Dano"], "desc": "Manipula a força vital para curar aliados ou sugar inimigos." }
+      {
+        "name": "Caminho da Mão Aberta",
+        "traits": [
+          "Rajada Controladora",
+          "Integridade Física"
+        ],
+        "desc": "Especialistas clássicos em empurrar e derrubar adversários com ataques rápidos."
+      },
+      {
+        "name": "Caminho das Sombras",
+        "traits": [
+          "Passo das Sombras",
+          "Manto de Sombras"
+        ],
+        "desc": "Ninjas silenciosos capazes de se teleportar entre penumbras instantaneamente."
+      },
+      {
+        "name": "Caminho da Misericórdia",
+        "traits": [
+          "Toque de Cura",
+          "Toque de Dano"
+        ],
+        "desc": "Médicos da peste que usam Ki para curar venenos ou infligir feridas tóxicas."
+      },
+      {
+        "name": "Caminho do Dragão Ascendente",
+        "traits": [
+          "Poder Dracônico",
+          "Asas de Ki"
+        ],
+        "desc": "Infundem seus golpes com sopros de fogo/gelo/raio dracônicos."
+      },
+      {
+        "name": "Caminho da Alma do Sol",
+        "traits": [
+          "Raio de Sol",
+          "Escudo Fulgurante"
+        ],
+        "desc": "Lançam rajadas de luz escaldantes como ataques à distância de artes marciais."
+      },
+      {
+        "name": "Caminho do Kensei",
+        "traits": [
+          "Armas Kensei",
+          "Golpe Preciso"
+        ],
+        "desc": "Mestres armeiros que tratam armas simples como se fossem apêndices letais."
+      },
+      {
+        "name": "Caminho da Forma Astral",
+        "traits": [
+          "Braços Astrais",
+          "Defesa Espiritual"
+        ],
+        "desc": "Projetam enormes braços fantasmagóricos focados em ataque com Sabedoria."
+      },
+      {
+        "name": "Caminho do Mestre Bêbado",
+        "traits": [
+          "Técnica do Bêbado",
+          "Sorte Excepcional"
+        ],
+        "desc": "Movimentos erráticos impossíveis de prever, esquivando com fluidez."
+      }
     ],
     "Paladino": [
-      { "name": "Juramento da Devoção", "traits": ["Arma Sagrada", "Aura da Devoção"], "desc": "O campeão clássico da luz, justiça e honra inabalável." },
-      { "name": "Juramento dos Antigos", "traits": ["Ira da Natureza", "Aura de Proteção Feérica"], "desc": "Jurado a defender a luz da beleza e da vida natural." },
-      { "name": "Juramento da Vingança", "traits": ["Voto de Inimizade", "Perseguidor Implacável"], "desc": "Focado unicamente em caçar e destruir os culpados." }
+      {
+        "name": "Juramento da Devoção",
+        "traits": [
+          "Arma Sagrada",
+          "Aura da Devoção"
+        ],
+        "desc": "O cavaleiro nobre inabalável, focado em repelir mortos-vivos e proteger."
+      },
+      {
+        "name": "Juramento dos Antigos",
+        "traits": [
+          "Ira da Natureza",
+          "Aura de Proteção Feérica"
+        ],
+        "desc": "Concede resistência vital a dano de magia para todo o grupo."
+      },
+      {
+        "name": "Juramento da Vingança",
+        "traits": [
+          "Voto de Inimizade",
+          "Perseguidor Implacável"
+        ],
+        "desc": "Ofensiva focada para rastrear e punir um alvo único sem piedade."
+      },
+      {
+        "name": "Juramento da Coroa",
+        "traits": [
+          "Desafio Divino",
+          "Vínculo Inabalável"
+        ],
+        "desc": "Protetores do estado que absorvem o dano direcionado aos seus aliados."
+      },
+      {
+        "name": "Juramento da Conquista",
+        "traits": [
+          "Aura do Medo",
+          "Ataque Guiado"
+        ],
+        "desc": "Senhores da guerra que paralisam hordas inteiras pelo terror e medo."
+      },
+      {
+        "name": "Juramento da Glória",
+        "traits": [
+          "Inspiração Heroica",
+          "Defesa Aprimorada"
+        ],
+        "desc": "Competidores atléticos cujos ataques críticos fortificam os companheiros."
+      },
+      {
+        "name": "Juramento dos Vigias (Watchers)",
+        "traits": [
+          "Vontade do Vigia",
+          "Vigilância"
+        ],
+        "desc": "Aumentam a Iniciativa do grupo, focados em caçar seres extraplanares."
+      },
+      {
+        "name": "Quebrador de Juramentos",
+        "traits": [
+          "Aura do Ódio",
+          "Controle Profano"
+        ],
+        "desc": "Paladinos sombrios e malignos que potencializam mortos-vivos."
+      }
     ],
     "Patrulheiro": [
-      { "name": "Caçador", "traits": ["Presa do Colosso", "Defesa contra Horda"], "desc": "Sentinela de fronteiras focada em caçar feras colossais." },
-      { "name": "Mestre das Feras", "traits": ["Companheiro Primal", "Ataque Sincronizado"], "desc": "Luta lado a lado com uma fera selvagem imbuída de poder." },
-      { "name": "Perseguidor Sombrio", "traits": ["Visão Umbral", "Emboscardor Ambicioso"], "desc": "Especialista em lutar no escuro profundo do subterrâneo." }
+      {
+        "name": "Caçador (Hunter)",
+        "traits": [
+          "Táticas de Caça",
+          "Defesa contra Horda"
+        ],
+        "desc": "Versátil contra criaturas colossais ou grupos numerosos de inimigos."
+      },
+      {
+        "name": "Mestre das Feras",
+        "traits": [
+          "Companheiro Primal",
+          "Ataque Coordenado"
+        ],
+        "desc": "Luta ao lado de uma fera selvagem imbuída de espíritos e lealdade profunda."
+      },
+      {
+        "name": "Perseguidor Sombrio (Gloom Stalker)",
+        "traits": [
+          "Visão Umbral",
+          "Emboscardor Ambicioso"
+        ],
+        "desc": "Mortais invisíveis na escuridão, letalíssimos no primeiro turno do combate."
+      },
+      {
+        "name": "Guardião do Enxame (Swarmkeeper)",
+        "traits": [
+          "Enxame Arcano",
+          "Defesa do Enxame"
+        ],
+        "desc": "Cercados por uma nuvem de fadas ou insetos que carregam e movem inimigos."
+      },
+      {
+        "name": "Arqueiro Feérico (Fey Wanderer)",
+        "traits": [
+          "Ataque Majestoso",
+          "Dons Feéricos"
+        ],
+        "desc": "Adicionam bônus de Sabedoria em Carisma e desferem golpes psíquicos."
+      },
+      {
+        "name": "Caminhante do Horizonte",
+        "traits": [
+          "Passo Planar",
+          "Ataque Planar"
+        ],
+        "desc": "Teletransportadores de curtas distâncias, caçando intrusos interdimensionais."
+      },
+      {
+        "name": "Drakewarden",
+        "traits": [
+          "Companheiro Drake",
+          "Vínculo Dracônico"
+        ],
+        "desc": "Choca um ovo de dragão, crescendo junto com seu companheiro montável."
+      }
+    ],
+    "Ladino": [
+      {
+        "name": "Ladrão (Thief)",
+        "traits": [
+          "Mãos Rápidas",
+          "Especialista em Acrobacias"
+        ],
+        "desc": "Velocidade aprimorada para pular, usar itens com bônus e invadir locais."
+      },
+      {
+        "name": "Assassino",
+        "traits": [
+          "Assassinar",
+          "Mestre em Infiltração"
+        ],
+        "desc": "Ataques mortais surpresa com dano crítico garantido no primeiro round."
+      },
+      {
+        "name": "Trapaceiro Arcano",
+        "traits": [
+          "Mãos Mágicas Aprimoradas",
+          "Magia de Ilusão"
+        ],
+        "desc": "Furto de mentes e pertences usando invisibilidade arcana."
+      },
+      {
+        "name": "Espadachim (Swashbuckler)",
+        "traits": [
+          "Passos Livres",
+          "Iniciativa Ousada"
+        ],
+        "desc": "Duelos isolados permitindo ataque furtivo cara a cara com agilidade elegante."
+      },
+      {
+        "name": "Fantasma (Phantom)",
+        "traits": [
+          "Lamentos do Túmulo",
+          "Token Fantasmagórico"
+        ],
+        "desc": "Canaliza a essência dos mortos, aplicando dano necrótico e flutuando."
+      },
+      {
+        "name": "Lâmina da Alma (Soulknife)",
+        "traits": [
+          "Lâminas Psíquicas",
+          "Dado Psiônico"
+        ],
+        "desc": "Gera adagas telecinéticas manifestadas a partir do poder da própria mente."
+      },
+      {
+        "name": "Batedor (Scout)",
+        "traits": [
+          "Escaramuçador",
+          "Mestre da Sobrevivência"
+        ],
+        "desc": "Perícia furtiva da natureza movendo-se defensivamente para fora do alcance."
+      },
+      {
+        "name": "Mestre Inquisitivo",
+        "traits": [
+          "Olho para Detalhes",
+          "Táticas Perspicazes"
+        ],
+        "desc": "Detetives brutais capazes de notar mentiras e pontos fracos logicamente."
+      }
     ],
     "Artífice": [
-      { "name": "Alquimista", "traits": ["Elixir Experimental", "Alquimista Restaurador"], "desc": "Cria poções mágicas voláteis e elixires curativos." },
-      { "name": "Artilheiro", "traits": ["Canhão Arcana", "Arma de Fogo de Defesa"], "desc": "Invoca torres canhões automáticas e armas balísticas elementais." },
-      { "name": "Ferreiro de Batalha", "traits": ["Defensor de Aço", "Canalizar Poder"], "desc": "Luta ao lado de um guardião mecânico e manipula armas arcanas." },
-      { "name": "Armeiro", "traits": ["Armadura de Combate", "Canhões de Pulso / Punhos de Trovão"], "desc": "Forja uma armadura mágica motorizada que serve como arma e barreira." }
+      {
+        "name": "Alquimista",
+        "traits": [
+          "Elixir Experimental",
+          "Alquimista Restaurador"
+        ],
+        "desc": "Cria poções mágicas voláteis e distribui curas emergenciais valiosas."
+      },
+      {
+        "name": "Artilheiro",
+        "traits": [
+          "Canhão Eldritch",
+          "Arma de Fogo Arcana"
+        ],
+        "desc": "Constrói e comanda canhões elementais com poder balístico assustador."
+      },
+      {
+        "name": "Ferreiro de Batalha (Battle Smith)",
+        "traits": [
+          "Defensor de Aço",
+          "Ataque de Inteligência"
+        ],
+        "desc": "Forja um construto robótico defensivo de companhia em batalha pesada."
+      },
+      {
+        "name": "Armeiro (Armorer)",
+        "traits": [
+          "Armadura de Combate Arcana",
+          "Modos Guardião/Infiltrador"
+        ],
+        "desc": "Cobre-se de uma armadura impenetrável mecanizada como de super-heróis."
+      }
     ]
   }
 }

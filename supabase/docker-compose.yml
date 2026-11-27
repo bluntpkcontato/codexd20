@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15
+    container_name: codex_db
+    environment:
+      POSTGRES_USER: codex_user
+      POSTGRES_PASSWORD: codex_password
+      POSTGRES_DB: codex_d20
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  postgres_data:

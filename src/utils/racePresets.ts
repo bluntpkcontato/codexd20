@@ -58,6 +58,9 @@ export const getRacePresetImage = (raceName: string): string => {
   if (name.includes("changeling")) {
     return "/race_changeling.png";
   }
+  if (name.includes("hobgoblin")) {
+    return "/race_hobgoblin.png";
+  }
   if (name.includes("goblin")) {
     return "/race_goblin.png";
   }
@@ -115,9 +118,7 @@ export const getRacePresetImage = (raceName: string): string => {
   if (name.includes("firbolg")) {
     return "/race_firbolg.png";
   }
-  if (name.includes("hobgoblin")) {
-    return "/race_hobgoblin.png";
-  }
+
   if (name.includes("loxodon")) {
     return "/race_loxodon.png";
   }
@@ -175,14 +176,14 @@ export const getClassPresetImage = (className: string): string => {
   if (name.includes("guerreiro") || name.includes("fighter")) {
     return "/class_guerreiro.png";
   }
+  if (name.includes("paladino") || name.includes("paladin")) {
+    return "/class_paladino.png";
+  }
   if (name.includes("ladino") || name.includes("rogue")) {
     return "/class_ladino.png";
   }
   if (name.includes("monge") || name.includes("monk")) {
     return "/class_monge.png";
-  }
-  if (name.includes("paladino") || name.includes("paladin")) {
-    return "/class_paladino.png";
   }
   if (name.includes("patrulheiro") || name.includes("ranger")) {
     return "/class_patrulheiro.png";

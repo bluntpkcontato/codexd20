@@ -2,22 +2,33 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Sparkles, ChevronRight, ChevronLeft, Check, BookOpen, Star, Sword, Scroll, Shield, Wand2, User, Camera, X, Quote, Wrench, Globe, Backpack, Ship, Swords } from "lucide-react";
+import { Sparkles, ChevronRight, ChevronLeft, Check, Info, BookOpen, Star, Sword, Scroll, Shield, Wand2, User, Camera, X, Quote, Wrench, Globe, Backpack, Ship, Swords, Dices, Volume2, VolumeX, Search, Upload, Images, Link2, RotateCcw } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { supabase } from "@/lib/supabase";
+import { getApiAuthHeaders, supabase } from "@/lib/supabase";
 import { getRacePresetImage, PRESET_PORTRAITS, getClassPresetImage } from "@/utils/racePresets";
-import { validatePointBuy, hasSpellbook } from "@/utils/dndMath";
+import { validatePointBuy, hasSpellbook, getSubclassChoiceLevel, normalizeString, DND_FIGHTING_STYLES, getFixedRacialSpells, getSubraceBonusSummary } from "@/utils/dndMath";
 import { normalizeCharacterPayload } from "@/lib/rules/characterBuilder";
+import { getRaceLore, getRacePresentation, RACE_DETAILS_ENRICHMENT } from "@/data/lore/races";
+import { getClassLore, getClassPresentation } from "@/data/lore/classes";
+
 
 // Import processed D&D datasets
 import classesData from "@/data/classes_pt.json";
 import spellsData from "@/data/spells_pt.json";
 import dndExpansion from "@/data/dnd_expansion.json";
+import { getMordenkainenSubraces } from "@/data/mordenkainen";
 import { BACKGROUNDS, Background } from "@/data/backgrounds";
-import { DND_EQUIPMENT_CATALOG, CATEGORY_META, EquipmentCard, groupByCategory, getBackgroundEquipIcon } from "@/components/EquipmentIcons";
+import { getBackgroundEquipIcon } from "@/components/EquipmentIcons";
 import NextImage from "next/image";
+import { getFeatureDetail, RacialFeatureDetail, hasUsefulFeatureDetails } from "@/data/racialFeatures";
+import { getClassStarterKit } from "@/lib/rules/startingEquipment";
+import { calculateArmorClass } from "@/lib/rules/combat";
+import { CLASS_SAVING_THROWS } from "@/lib/rules/savingThrows";
+import RaceFeatureCard from "@/components/character/RaceFeatureCard";
+import RaceFeatureDetailsModal from "@/components/character/RaceFeatureDetailsModal";
+import { getClassFeatures, getClassFeatureDetail } from "@/data/classFeatures";
 
 const getRaceClassImage = (raceName: string, className?: string): string => {
   // Future-ready combination system
@@ -25,159 +36,7 @@ const getRaceClassImage = (raceName: string, className?: string): string => {
   return getRacePresetImage(raceName);
 };
 
-const RACE_DETAILS_ENRICHMENT: Record<string, { quote: string; lore: string; traits: { name: string; desc: string }[] }> = {
-  "Humano": {
-    quote: "“A ambição dos mortais é a força que molda os reinos, ergue impérios e desafia os próprios deuses.”",
-    lore: "Humanos são a mais jovem das raças clássicas, famosos por sua determinação implacável, adaptabilidade e ambição sem limites. Eles não vivem tanto quanto os elfos ou anões, o que os impulsiona a alcançar feitos monumentais no curto espaço de tempo que possuem.",
-    traits: [
-      { name: "Adaptabilidade Primal", desc: "Proficiência em uma perícia à sua escolha e um talento adicional no nível 1." },
-      { name: "Ambição Humana", desc: "Aptidão inata para aprender novos idiomas e se aclimatar a qualquer cultura." }
-    ]
-  },
-  "Elfo": {
-    quote: "“O vento canta entre as folhas, e nós somos a harmonia que mantém o equilíbrio do mundo feérico.”",
-    lore: "Criaturas mágicas de graça sobrenatural, os Elfos vivem no mundo mas não pertencem inteiramente a ele. Originários do plano feérico (Feywild), possuem uma conexão ancestral com a magia, a arte e a natureza selvagem.",
-    traits: [
-      { name: "Ancestralidade Feérica", desc: "Vantagem em salvaguardas contra ser encantado e imunidade a magia de sono." },
-      { name: "Sentidos Aguçados", desc: "Proficiência natural na perícia Percepção." },
-      { name: "Transe", desc: "Não dormem. Em vez disso, meditam profundamente por 4 horas para obter o descanso de 8 horas." }
-    ]
-  },
-  "Anão": {
-    quote: "“O aço se dobra sob o martelo, mas a honra de um clã permanece inquebrável como as montanhas.”",
-    lore: "Robustos e implacáveis, os Anões são famosos por sua maestria na forja, arquitetura subterrânea e um senso rígido de clã e tradição. Um insulto a um anão é um insulto a toda a sua linhagem.",
-    traits: [
-      { name: "Resiliência Anã", desc: "Vantagem em testes de resistência contra veneno e resistência a dano de veneno." },
-      { name: "Treinamento de Combate", desc: "Proficiência com machados de batalha, machadinhas, martelos leves e martelos de guerra." },
-      { name: "Visão no Escuro", desc: "Enxerga na penumbra e na escuridão total a até 18 metros." }
-    ]
-  },
-  "Halfling": {
-    quote: "“Uma lareira quente, uma boa refeição e um sorriso sincero valem mais do que todas as joias de Faerûn.”",
-    lore: "Pequenos no tamanho mas gigantes na coragem, os Halflings são um povo amigável, pacífico e incrivelmente sortudo. Eles preferem a paz dos campos agrícolas à glória da guerra, mas defendem seus amigos ferozmente.",
-    traits: [
-      { name: "Sorte Inata", desc: "Ao tirar 1 natural em um d20, você pode rolar o dado novamente." },
-      { name: "Bravura", desc: "Vantagem em salvaguardas contra ficar amedrontado." },
-      { name: "Agilidade Halfling", desc: "Capacidade de se mover pelo espaço de qualquer criatura de tamanho maior." }
-    ]
-  },
-  "Gnomo": {
-    quote: "“Toda engrenagem conta uma história. A curiosidade é a faísca que acende a luz do progresso.”",
-    lore: "Gnomos vibram com pura energia criativa. Sua curiosidade insaciável e paixão pela engenhosidade e truques arcanos os tornam inventores brilhantes e companheiros excêntricos.",
-    traits: [
-      { name: "Esperteza Gnomica", desc: "Vantagem em testes de Inteligência, Sabedoria e Carisma contra magia." },
-      { name: "Visão no Escuro", desc: "Enxerga na penumbra e na escuridão a até 18 metros." }
-    ]
-  },
-  "Tiefling": {
-    quote: "“As chamas do abismo correm em minhas veias, mas é a minha própria vontade que escolhe o meu caminho.”",
-    lore: "Marcados por um pacto ancestral que infundiu a essência de Asmodeus em sua linhagem, os Tieflings carregam chifres, caudas e pele de tons exóticos. Frequentemente incompreendidos, são sobreviventes orgulhosos.",
-    traits: [
-      { name: "Resistência Infernal", desc: "Resistência natural a dano de fogo." },
-      { name: "Legado Sombrio", desc: "Conhecimento inato de magias de fogo e truques de ilusão e taumaturgia." }
-    ]
-  },
-  "Draconato": {
-    quote: "“Meu sopro carrega a fúria da minha dinastia. Minhas escamas são o meu escudo e o meu orgulho.”",
-    lore: "Descendentes diretos dos dragões antigos, os Draconatos valorizam a honra, a autossuficiência e a força de seu clã acima de tudo. Cada draconato possui um elemento de sopro herdado de sua cor de escama.",
-    traits: [
-      { name: "Sopro Elemental", desc: "Canaliza energia destrutiva (fogo, eletricidade, etc) em uma área cônica ou linha." },
-      { name: "Resistência de Dragão", desc: "Resistência a dano do mesmo tipo elemental do seu sopro." }
-    ]
-  },
-  "Aasimar": {
-    quote: "“Uma faísca do plano celestial brilha em meu olhar. Que a luz guie meus aliados e queime meus inimigos.”",
-    lore: "Aasimar são mortais tocados pela centelha divina do Monte Celestia. Eles possuem um guia espiritual angelical e são destinados a serem campeões da justiça e defensores dos inocentes.",
-    traits: [
-      { name: "Mãos Curadoras", desc: "Como ação, toque uma criatura para restaurar pontos de vida." },
-      { name: "Resistência Celestial", desc: "Resistência a dano necrótico e radiante." }
-    ]
-  },
-  "Meio-Orc": {
-    quote: "“A dor é apenas um lembrete de que ainda posso lutar. Minha fúria não tem limites.”",
-    lore: "Unindo a paixão e adaptabilidade humana com a força descomunal dos orcs, os Meio-Orcs são guerreiros formidáveis. Eles sentem emoções intensas e possuem uma resiliência física lendária.",
-    traits: [
-      { name: "Resistência Implacável", desc: "Ao cair para 0 HP, você pode escolher ficar com 1 HP em vez disso (uma vez por descanso longo)." },
-      { name: "Ataques Selvagens", desc: "Adiciona um dado de dano extra em acertos críticos com armas corpo a corpo." }
-    ]
-  },
-  "Warforged": {
-    quote: "“Eu fui construído para a guerra, mas agora escolho pelo que vale a pena viver.”",
-    lore: "Feitos de madeira e aço imbuídos de vida mágica, os Warforged foram criados como soldados artificiais. Livres do conflito, eles agora buscam um propósito próprio no mundo dos mortais.",
-    traits: [
-      { name: "Proteção Integrada", desc: "+1 de bônus permanente na Classe de Armadura (CA)." },
-      { name: "Resiliência do Construto", desc: "Imunidade a doenças, vantagem contra veneno e não precisa dormir, comer ou respirar." }
-    ]
-  },
-  "Golias": {
-    quote: "“A montanha não se curva à tempestade, ela a suporta. Assim é o nosso povo.”",
-    lore: "Gigantes das montanhas frias, os Golias possuem força brutal e espírito de competição. Suas tribos valorizam a autossuficiência e a resistência física acima de tudo.",
-    traits: [
-      { name: "Resistência da Pedra", desc: "Use sua reação para reduzir o dano sofrido em 1d12 + modificador de Constituição." },
-      { name: "Poderoso", desc: "Conta como uma categoria de tamanho maior para determinar capacidade de carga." }
-    ]
-  },
-  "Orc": {
-    quote: "“A força bruta é a única linguagem que todos os reinos entendem perfeitamente.”",
-    lore: "Poderosos e orgulhosos guerreiros de força física inabalável, frequentemente temidos mas dotados de profunda honra tribal e coragem.",
-    traits: [
-      { name: "Investida Agressiva", desc: "Pode se mover até seu deslocamento em direção a um inimigo como uma ação bônus." },
-      { name: "Poder Físico", desc: "Proficiência na perícia Intimidação e capacidade de carga ampliada." }
-    ]
-  },
-  "Meio-Elfo": {
-    quote: "“Eu ando entre as árvores antigas e as ruas pavimentadas, mas não pertenço totalmente a nenhuma.”",
-    lore: "Unindo a longevidade e a graça dos elfos com a versatilidade e a ambição humana, são excelentes em diplomacia e artes arcanas.",
-    traits: [
-      { name: "Versatilidade", desc: "Proficiência em duas perícias adicionais à sua escolha." },
-      { name: "Ancestralidade Feérica", desc: "Vantagem contra ser encantado e imunidade a magia de sono." }
-    ]
-  },
-  "Tabaxi": {
-    quote: "“Curiosidade não matou este gato, ela apenas lhe deu asas e histórias para contar.”",
-    lore: "Ágeis felinos antropomórficos movidos pela curiosidade inesgotável e velocidade, caçadores de lendas perdidas e relíquias misteriosas.",
-    traits: [
-      { name: "Agilidade Felina", desc: "Pode dobrar seu deslocamento por um turno (recarrega ao ficar parado)." },
-      { name: "Garras", desc: "Seus ataques desarmados causam dano cortante." }
-    ]
-  },
-  "Aarakocra": {
-    quote: "“Os céus são o meu reino. A terra é apenas o lugar onde descanso as minhas asas.”",
-    lore: "Povo alado dos picos elevados, nativos do Plano Elemental do Ar, são velozes e sentem fobia de lugares apertados ou masmorras profundas.",
-    traits: [
-      { name: "Voo", desc: "Você possui velocidade de voo de 15 metros, desde que não use armadura média ou pesada." },
-      { name: "Garras Afiadas", desc: "Ataques desarmados causam 1d4 de dano cortante." }
-    ]
-  },
-  "Changeling": {
-    quote: "“Nenhum rosto é permanente, e cada máscara guarda o seu próprio segredo.”",
-    lore: "Mestres do disfarce, os Changeling podem alterar sua forma física à vontade, adotando as vozes e as faces de qualquer pessoa que encontrarem.",
-    traits: [
-      { name: "Aparência Fluida", desc: "Como ação, você pode mudar sua forma física e tamanho para combinar com outro humanoide." },
-      { name: "Instintos de Metamorfo", desc: "Proficiência em Enganação e Intuição." }
-    ]
-  },
-  "Dhampir": {
-    quote: "“A maldição corre em meu sangue, mas a escolha do que devorar é inteiramente minha.”",
-    lore: "Herdeiros da noite com apetite por sangue ou energia vital, os Dhampir caminham na fina linha entre o mundo dos vivos e a eternidade vampírica.",
-    traits: [
-      { name: "Andarilho das Trevas", desc: "Deslocamento de 10m e pode escalar paredes como uma aranha (sem usar as mãos)." },
-      { name: "Mordida Vampírica", desc: "Ataque corpo-a-corpo que restaura HP equivalente ao dano causado." }
-    ]
-  },
-  "Reborn": {
-    quote: "“Eu acordei num túmulo, sem memória, mas com uma certeza: a morte me rejeitou.”",
-    lore: "Almas que retornaram do limiar da morte através de magias sombrias ou propósitos inacabados, habitando corpos mortos-vivos costurados.",
-    traits: [
-      { name: "Natureza Imortal", desc: "Vantagem em testes de morte, e não precisa comer, beber ou respirar." },
-      { name: "Conhecimento de Vidas Passadas", desc: "Adiciona 1d6 a testes de perícias baseados em vagas memórias do passado." }
-    ]
-  }
-};
-
-// ── DATA STRUCTURES ─────────────────────────────────────────────────────────
-
-const SUBRACES = dndExpansion.SUBRACES as any;
+const SUBRACES = getMordenkainenSubraces(dndExpansion.SUBRACES as any);
 
 const SUBCLASSES = dndExpansion.SUBCLASSES as any;
 
@@ -186,6 +45,7 @@ const ALL_SKILLS = [
   { name: "Adestrar Animais", attr: "SAB" },
   { name: "Arcanismo", attr: "INT" },
   { name: "Atletismo", attr: "FOR" },
+  { name: "Atuação", attr: "CAR" },
   { name: "Enganação", attr: "CAR" },
   { name: "Furtividade", attr: "DES" },
   { name: "História", attr: "INT" },
@@ -214,7 +74,6 @@ const POINT_BUY_COSTS: Record<number, number> = {
 };
 
 const STEPS = [
-  { id: "concept", label: "Origem", icon: <Sparkles className="w-4 h-4" /> },
   { id: "race", label: "Raça", icon: <User className="w-4 h-4" /> },
   { id: "class", label: "Classe", icon: <Sword className="w-4 h-4" /> },
   { id: "background", label: "Antecedente", icon: <Scroll className="w-4 h-4" /> },
@@ -225,6 +84,17 @@ const STEPS = [
   { id: "review", label: "Consagração", icon: <Check className="w-4 h-4" /> }
 ];
 
+type AiGender = "masculino" | "feminino" | "neutro";
+type PortraitSource = "ai" | "upload" | "gallery";
+type PortraitFraming = "portrait" | "full-body";
+type FlexibleAsiMode = "two-one" | "three-ones";
+
+const GENDER_PROMPT_MAP: Record<AiGender, string> = {
+  masculino: "male",
+  feminino: "female",
+  neutro: "androgynous, gender-neutral presentation"
+};
+
 export default function CharacterWizard() {
   const router = useRouter();
   const [step, setStep] = useState(0);
@@ -232,21 +102,241 @@ export default function CharacterWizard() {
   // Dynamic Data States
   const [classes, setClasses] = useState<any[]>(classesData);
   const [selectedRace, setSelectedRace] = useState<any>(RACES[0]);
+  const [raceQuery, setRaceQuery] = useState("");
   const [selectedSubrace, setSelectedSubrace] = useState<any>(null);
+  const [activeRacialFeature, setActiveRacialFeature] = useState<RacialFeatureDetail | null>(null);
   
   const [selectedClass, setSelectedClass] = useState<any>(classesData[0] || null);
   const [selectedSubclass, setSelectedSubclass] = useState<any>(null);
   const [selectedBackground, setSelectedBackground] = useState<any>(BACKGROUNDS[0]);
+  const [selectedFightingStyle, setSelectedFightingStyle] = useState<string>("");
+  const filteredRaces = RACES.filter((race) =>
+    normalizeString(`${race.name} ${race.desc || ""}`).includes(normalizeString(raceQuery))
+  );
+
+  // Filter spells and check racial magic choices dynamically
+  const isSpellcaster = Boolean(selectedClass && hasSpellbook(selectedClass.name, selectedSubclass?.name, 1));
+  const hasRacialCantripChoice = Boolean(
+    selectedSubrace?.id === "alto_elfo" ||
+    selectedSubrace?.id === "elfo_alto" ||
+    selectedSubrace?.name?.toLowerCase().includes("alto elfo") ||
+    selectedSubrace?.traits?.some((t: any) => typeof t === "string" ? t.toLowerCase().includes("truque de mago") : t.name?.toLowerCase().includes("truque de mago"))
+  );
+
+  const availableCantrips = isSpellcaster 
+    ? spellsData.filter(s => s.level === 0 && (
+        s.classes.includes(selectedClass.name) ||
+        (hasRacialCantripChoice && s.classes.includes("Mago"))
+      ))
+    : (hasRacialCantripChoice ? spellsData.filter(s => s.level === 0 && s.classes.includes("Mago")) : []);
+  const availableSpells = isSpellcaster
+    ? spellsData.filter(s => s.level === 1 && s.classes.includes(selectedClass.name))
+    : [];
+
+  const wizardSteps = STEPS.filter(s => s.id !== "spells" || isSpellcaster || hasRacialCantripChoice);
+  const getStepIndex = (id: string) => {
+    return wizardSteps.findIndex(s => s.id === id);
+  };
+
+  const progress = (step / (wizardSteps.length - 1)) * 100;
+
+  // Tab navigation states for details panels
+  const [activeRaceTab, setActiveRaceTab] = useState<"lore" | "mechanics">("lore");
+  const [activeClassTab, setActiveClassTab] = useState<"lore" | "mechanics">("lore");
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, type: "race" | "class") => {
+    const isRace = type === "race";
+    const currentTab = isRace ? activeRaceTab : activeClassTab;
+    const setTab = isRace ? setActiveRaceTab : setActiveClassTab;
+    const tabIds = isRace ? ["race-tab-lore", "race-tab-mechanics"] : ["class-tab-lore", "class-tab-mechanics"];
+
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      e.preventDefault();
+      const nextTab = currentTab === "lore" ? "mechanics" : "lore";
+      setTab(nextTab);
+      
+      const nextId = nextTab === "lore" ? tabIds[0] : tabIds[1];
+      setTimeout(() => {
+        const el = document.getElementById(nextId);
+        if (el) el.focus();
+      }, 0);
+    }
+  };
+
   
   // Point Buy stats
   const [baseStats, setBaseStats] = useState<Record<string, number>>({
     FOR: 8, DES: 8, CON: 8, INT: 8, SAB: 8, CAR: 8
   });
+  const [flexibleAttributeSelections, setFlexibleAttributeSelections] = useState<string[]>([]);
+  const [flexibleAsiMode, setFlexibleAsiMode] = useState<FlexibleAsiMode>("two-one");
+  const spellSelection = (() => {
+    const className = selectedClass?.name || "";
+    const cantripsByClass: Record<string, number> = {
+      Bardo: 2, "Clérigo": 3, Druida: 2, Feiticeiro: 4, Bruxo: 2, Mago: 3,
+    };
+    const ability = className === "Mago" ? "INT" : ["Clérigo", "Druida"].includes(className) ? "SAB" : "CAR";
+    const asiSource = selectedSubrace || selectedRace;
+    const fixedAbilityBonus = Number(asiSource?.bonus?.[ability] || 0);
+    const flexibleBonuses = asiSource?.choice?.allowsThreeScores && flexibleAsiMode === "three-ones"
+      ? [1, 1, 1]
+      : (asiSource?.choice?.bonuses || Array(asiSource?.choice?.count || 0).fill(asiSource?.choice?.bonus || 1));
+    const flexibleAbilityIndex = flexibleAttributeSelections.indexOf(ability);
+    const flexibleAbilityBonus = flexibleAbilityIndex >= 0 ? Number(flexibleBonuses[flexibleAbilityIndex] || 0) : 0;
+    const finalAbilityScore = (baseStats[ability] || 10) + fixedAbilityBonus + flexibleAbilityBonus;
+    const abilityMod = Math.floor((finalAbilityScore - 10) / 2);
+    const firstLevelByClass: Record<string, number> = {
+      Bardo: 4,
+      "Clérigo": Math.max(1, 1 + abilityMod),
+      Druida: Math.max(1, 1 + abilityMod),
+      Feiticeiro: 2,
+      Bruxo: 2,
+      Mago: 6,
+    };
+    return {
+      cantrips: (isSpellcaster ? (cantripsByClass[className] || 0) : 0) + (hasRacialCantripChoice ? 1 : 0),
+      spells: isSpellcaster ? (firstLevelByClass[className] || 0) : 0,
+    };
+  })();
+
+  const getActiveChoiceSpec = () => {
+    return selectedSubrace?.choice || selectedRace?.choice || null;
+  };
+
+  const getActiveChoiceBonuses = (): number[] => {
+    const choiceSpec = getActiveChoiceSpec();
+    if (!choiceSpec) return [];
+    if (choiceSpec.allowsThreeScores && flexibleAsiMode === "three-ones") {
+      return [1, 1, 1];
+    }
+    return choiceSpec.bonuses || Array(choiceSpec.count || 2).fill(choiceSpec.bonus || 1);
+  };
+
+  const handleFlexibleAttributeToggle = (stat: string) => {
+    const choiceSpec = getActiveChoiceSpec();
+    if (!choiceSpec) return;
+    const maxCount = getActiveChoiceBonuses().length;
+
+    setFlexibleAttributeSelections(prev => {
+      if (prev.includes(stat)) {
+        return prev.filter(s => s !== stat);
+      } else {
+        if (prev.length >= maxCount) {
+          if (maxCount === 1) return [stat];
+          return [...prev.slice(1), stat];
+        }
+        return [...prev, stat];
+      }
+    });
+  };
+
+  const renderFlexibleBonusSelectionBox = () => {
+    const choiceSpec = getActiveChoiceSpec();
+    if (!choiceSpec) return null;
+
+    const activeBonuses = getActiveChoiceBonuses();
+    const maxCount = activeBonuses.length;
+    const allowedOptions = choiceSpec.options && choiceSpec.options.length > 0
+      ? choiceSpec.options
+      : ["FOR", "DES", "CON", "INT", "SAB", "CAR"];
+
+    const statLabels: Record<string, string> = {
+      FOR: "Força",
+      DES: "Destreza",
+      CON: "Constituição",
+      INT: "Inteligência",
+      SAB: "Sabedoria",
+      CAR: "Carisma"
+    };
+
+    const chosenCount = flexibleAttributeSelections.length;
+    const isComplete = chosenCount === maxCount;
+
+    return (
+      <div className="p-4 bg-[#1a1025]/60 border border-purple-500/30 rounded-xl space-y-3 shadow-[0_0_15px_rgba(168,85,247,0.08)] text-left mt-4">
+        <div className="flex items-center justify-between flex-wrap gap-2 border-b border-purple-500/20 pb-2">
+          <div className="flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
+            <div>
+              <p className="font-heading text-xs font-bold text-white uppercase">Bônus de atributos</p>
+              <p className="text-[10px] text-purple-300 font-serif">
+                {activeBonuses.map(value => `+${value}`).join(" e ")} em atributos diferentes
+              </p>
+            </div>
+          </div>
+          <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+            isComplete
+              ? "bg-purple-950/80 border-purple-400/40 text-purple-200"
+              : "bg-amber-500/10 border-amber-500/30 text-amber-300"
+          }`}>
+            {chosenCount} de {maxCount} {maxCount === 1 ? "escolhido" : "escolhidos"}
+          </span>
+        </div>
+        {choiceSpec.allowsThreeScores && (
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Forma de distribuir os bônus">
+            {[
+              { id: "two-one" as FlexibleAsiMode, label: "+2 e +1", help: "Dois atributos" },
+              { id: "three-ones" as FlexibleAsiMode, label: "+1, +1 e +1", help: "Três atributos" },
+            ].map(option => (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => {
+                  setFlexibleAsiMode(option.id);
+                  setFlexibleAttributeSelections([]);
+                }}
+                aria-pressed={flexibleAsiMode === option.id}
+                className={`rounded-lg border px-3 py-2 text-left transition-colors ${
+                  flexibleAsiMode === option.id
+                    ? "border-purple-400 bg-purple-900/50 text-white"
+                    : "border-white/10 bg-black/20 text-zinc-400 hover:border-purple-500/40"
+                }`}
+              >
+                <span className="block text-xs font-bold">{option.label}</span>
+                <span className="block text-[9px] mt-0.5 opacity-70">{option.help}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <p className="text-[10px] text-[#8a8a93] leading-relaxed">
+          Selecione exatamente {maxCount} {maxCount === 1 ? "atributo" : "atributos diferentes"}. A ordem da seleção define os bônus.
+        </p>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {allowedOptions.map((stat: string) => {
+            const selectedIndex = flexibleAttributeSelections.indexOf(stat);
+            const isSelected = selectedIndex >= 0;
+            const displayedBonus = isSelected
+              ? activeBonuses[selectedIndex]
+              : activeBonuses[Math.min(flexibleAttributeSelections.length, activeBonuses.length - 1)];
+            return (
+              <button
+                key={stat}
+                type="button"
+                onClick={() => handleFlexibleAttributeToggle(stat)}
+                className={`min-h-[66px] py-2 px-2 text-[11px] leading-tight text-center font-bold font-heading rounded-lg border transition-all cursor-pointer flex flex-col items-center justify-center gap-1 ${
+                  isSelected
+                    ? "bg-purple-900/60 border-purple-400 text-white shadow-[0_0_12px_rgba(168,85,247,0.3)] scale-[1.02]"
+                    : "bg-[#07070b]/80 border-white/10 text-[#8a8a93] hover:text-white hover:border-purple-500/40"
+                }`}
+              >
+                <span className="break-words">{statLabels[stat] || stat} ({stat})</span>
+                <span className={`text-[10px] leading-none ${isSelected ? "text-purple-300 font-extrabold" : "text-zinc-500"}`}>
+                  +{displayedBonus}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
   const [genMethod, setGenMethod] = useState<"point_buy" | "standard_array" | "dice_rolling" | "ai_recommend">("point_buy");
   const [rolledScores, setRolledScores] = useState<number[]>([]);
   
   // Proficiencies
   const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [selectedExpertise, setSelectedExpertise] = useState<string[]>([]);
   
   // Spells
   const [selectedCantrips, setSelectedCantrips] = useState<string[]>([]);
@@ -255,15 +345,44 @@ export default function CharacterWizard() {
   // Identity
   const [name, setName] = useState("");
   const [alignment, setAlignment] = useState(ALIGNMENTS[4]);
+  const [personalityTraits, setPersonalityTraits] = useState("");
+  const [ideals, setIdeals] = useState("");
+  const [bonds, setBonds] = useState("");
+  const [flaws, setFlaws] = useState("");
+  const [appearance, setAppearance] = useState("");
   const [aiPrompt, setAiPrompt] = useState("");
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiLore, setAiLore] = useState("");
   
+  // Audio States
+  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+
+  useEffect(() => {
+    const handleStatus = (e: Event) => {
+      const customEvent = e as CustomEvent;
+      setIsMusicPlaying(customEvent.detail.playing);
+    };
+    window.addEventListener("codex-music-status", handleStatus);
+    window.dispatchEvent(new Event("codex-music-request-status"));
+
+    return () => {
+      window.removeEventListener("codex-music-status", handleStatus);
+    };
+  }, []);
+
+  const toggleMusic = () => {
+    window.dispatchEvent(new Event("codex-music-toggle"));
+  };
+
   // Portrait customizer states
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [showPortraitModal, setShowPortraitModal] = useState(false);
   const [customImageUrl, setCustomImageUrl] = useState("");
   const [generatingAiImage, setGeneratingAiImage] = useState(false);
+  const [portraitSource, setPortraitSource] = useState<PortraitSource>("ai");
+  const [portraitFraming, setPortraitFraming] = useState<PortraitFraming>("portrait");
+  const [aiVisualBrief, setAiVisualBrief] = useState("");
+  const [aiGender, setAiGender] = useState<AiGender>("masculino");
   const [aiHair, setAiHair] = useState("");
   const [aiEyes, setAiEyes] = useState("");
   const [aiSkin, setAiSkin] = useState("");
@@ -273,6 +392,20 @@ export default function CharacterWizard() {
   const [aiClothing, setAiClothing] = useState("");
   const [aiColors, setAiColors] = useState("");
   const [aiSymbols, setAiSymbols] = useState("");
+
+  useEffect(() => {
+    if (!showPortraitModal) return;
+    const body = document.body;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowPortraitModal(false);
+    };
+    body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      body.style.overflow = "";
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [showPortraitModal]);
 
   // Scroll reset refs for race and class panels
   const raceDetailsScrollRef = useRef<HTMLDivElement>(null);
@@ -296,13 +429,16 @@ export default function CharacterWizard() {
     setImageUrl(getRacePresetImage(selectedRace?.name));
   }, [selectedRace]);
 
-  const generateAiImage = async (isFullBody: boolean) => {
+  const generateAiImage = async () => {
     setGeneratingAiImage(true);
     try {
+      const genderPrompt = GENDER_PROMPT_MAP[aiGender];
       const promptParts = [
+        `gender: ${genderPrompt}`,
         `race: ${selectedRace?.name || 'Humano'}`,
         `class: ${selectedClass?.name || 'Guerreiro'}`
       ];
+      if (aiVisualBrief) promptParts.push(`character brief: ${aiVisualBrief}`);
       if (aiHair) promptParts.push(`hair: ${aiHair}`);
       if (aiEyes) promptParts.push(`eyes: ${aiEyes}`);
       if (aiSkin) promptParts.push(`skin: ${aiSkin}`);
@@ -314,24 +450,1023 @@ export default function CharacterWizard() {
       if (aiSymbols) promptParts.push(`symbols: ${aiSymbols}`);
 
       const desc = promptParts.join(", ");
-      const view = isFullBody ? "full body shot" : "close-up portrait";
+      const view = portraitFraming === "full-body" ? "full body shot" : "close-up portrait";
       const fullPrompt = `Premium D&D RPG character ${view}, ${desc}, highly detailed digital art, dark fantasy style, highly cinematic, dramatic lighting, game concept art`;
 
       const seed = Math.floor(Math.random() * 100000);
-      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=1024&height=1024&model=flux&seed=${seed}`;
+      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=1024&height=1024&model=flux&seed=${seed}&nologo=true`;
       
-      setImageUrl(url);
-      setShowPortraitModal(false);
+      const img = new Image();
+      img.onload = () => {
+        setImageUrl(url);
+        setShowPortraitModal(false);
+        setGeneratingAiImage(false);
+      };
+      img.onerror = () => {
+        alert("A magia falhou e a imagem se perdeu no éter.");
+        setGeneratingAiImage(false);
+      };
+      img.src = url;
     } catch (e) {
       console.error(e);
       alert("Erro ao conjurar a imagem.");
-    } finally {
       setGeneratingAiImage(false);
     }
   };
 
+  const generateRandomName = () => {
+    const prefixes = ["Arth", "Kael", "Zane", "Shin", "Ryu", "Val", "Grom", "Thor", "Ael", "Eri", "Kuro", "Shiro", "Rex", "Leon", "Kira", "Jin", "Dante", "Guts", "Levi"];
+    const suffixes = ["ur", "thas", "os", "ji", "taro", "dor", "mar", "grim", "rion", "wan", "suke", "yasha", "blood", "heart", "bane", "kage", "moon", "sun", "storm"];
+    const first = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const last = suffixes[Math.floor(Math.random() * suffixes.length)];
+    setName(first + last);
+  };
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  // ── MOBILE RESPONSIVENESS & ACCESSIBILITY STATES ──
+  const [activeMobileDetail, setActiveMobileDetail] = useState<"race" | "class" | "background" | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const activeStepId = wizardSteps[step]?.id;
+  const isMobileDetailOpen = Boolean(
+    activeMobileDetail &&
+    activeMobileDetail === activeStepId
+  );
+
+  // Drawer accessibility controls: Focus management, Escape closing, Body scroll lock
+  useEffect(() => {
+    const body = document.body;
+    const mobileViewport = window.matchMedia("(max-width: 767px)");
+    let focusTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const syncDrawerState = () => {
+      const shouldLockScroll = isMobileDetailOpen && mobileViewport.matches;
+      body.style.overflow = shouldLockScroll ? "hidden" : "";
+
+      if (shouldLockScroll) {
+        previousFocusRef.current = document.activeElement as HTMLElement;
+        focusTimer = setTimeout(() => {
+          document.getElementById("mobile-drawer-title")?.focus();
+        }, 50);
+      } else if (previousFocusRef.current) {
+        previousFocusRef.current.focus();
+        previousFocusRef.current = null;
+      }
+    };
+
+    syncDrawerState();
+    mobileViewport.addEventListener("change", syncDrawerState);
+
+    return () => {
+      if (focusTimer) {
+        clearTimeout(focusTimer);
+      }
+      mobileViewport.removeEventListener("change", syncDrawerState);
+      body.style.overflow = "";
+    };
+  }, [isMobileDetailOpen]);
+
+  // A detail sheet belongs only to the selection step that opened it.
+  // Closing it on navigation prevents stale state from locking later steps.
+  useEffect(() => {
+    if (activeMobileDetail && activeMobileDetail !== activeStepId) {
+      setActiveMobileDetail(null);
+    }
+  }, [activeMobileDetail, activeStepId]);
+
+  // Escape key listener for the drawer
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isMobileDetailOpen) {
+        setActiveMobileDetail(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isMobileDetailOpen]);
+
+  // Focus trap inside the drawer
+  const handleDrawerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab" || !drawerRef.current) return;
+    
+    const focusableEls = drawerRef.current.querySelectorAll(
+      'a[href], area[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [tabindex="0"]'
+    );
+    if (focusableEls.length === 0) return;
+
+    const firstFocusableEl = focusableEls[0] as HTMLElement;
+    const lastFocusableEl = focusableEls[focusableEls.length - 1] as HTMLElement;
+
+    if (e.shiftKey) {
+      if (document.activeElement === firstFocusableEl) {
+        lastFocusableEl.focus();
+        e.preventDefault();
+      }
+    } else {
+      if (document.activeElement === lastFocusableEl) {
+        firstFocusableEl.focus();
+        e.preventDefault();
+      }
+    }
+  };
+
+  // ── SHARED RENDERING FUNCTIONS (Evita duplicação de JSX) ──
+
+  const renderRaceDetailsContent = () => {
+    if (!selectedRace) return null;
+    const raceLore = getRaceLore(selectedRace.name);
+    const subList = SUBRACES[selectedRace.name] || [];
+    const hasMultipleSubraces = subList.length > 1;
+
+    const getRaceSpecs = (raceName: string) => {
+      const norm = normalizeString(raceName);
+      if (norm === "halfling" || norm === "gnomo") {
+        return { size: "Pequeno", speed: "7.5 metros" };
+      }
+      if (norm === "anao") {
+        return { size: "Médio", speed: "7.5 metros" };
+      }
+      return { size: "Médio", speed: "9 metros" };
+    };
+    const specs = getRaceSpecs(selectedRace.name);
+
+    // Get current attribute bonuses
+    let attributeBonusText = "";
+    if (selectedSubrace) {
+      const { fixedEntries, choiceText } = getSubraceBonusSummary(selectedSubrace);
+      const parts: string[] = [];
+      fixedEntries.forEach(([stat, val]) => parts.push(`${stat} +${val}`));
+      if (choiceText) parts.push(choiceText);
+      attributeBonusText = parts.join(", ");
+    } else if (selectedRace) {
+      const { fixedEntries, choiceText } = getSubraceBonusSummary(selectedRace);
+      const parts: string[] = [];
+      fixedEntries.forEach(([stat, val]) => parts.push(`${stat} +${val}`));
+      if (choiceText) parts.push(choiceText);
+      attributeBonusText = parts.join(", ");
+    }
+
+    return (
+      <div className="space-y-6">
+        {/* Tabs Header */}
+        <div role="tablist" aria-label="Detalhes da Raça" className="flex border-b border-[#c9a84c]/20 shrink-0 bg-black/40 rounded-t-2xl overflow-hidden">
+          <button
+            id="race-tab-lore"
+            role="tab"
+            aria-selected={activeRaceTab === "lore"}
+            aria-controls="race-panel-lore"
+            tabIndex={activeRaceTab === "lore" ? 0 : -1}
+            onClick={() => setActiveRaceTab("lore")}
+            onKeyDown={(e) => handleTabKeyDown(e, "race")}
+            className={`flex-1 py-3 text-xs uppercase font-heading font-black tracking-wider transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary cursor-pointer text-center ${
+              activeRaceTab === "lore"
+                ? "border-b-2 border-primary text-primary bg-[#1a1025]/30 font-bold"
+                : "text-[#8a8a93] hover:text-[#e8dfc0] hover:bg-white/[0.01]"
+            }`}
+          >
+            História e Lore
+          </button>
+          <button
+            id="race-tab-mechanics"
+            role="tab"
+            aria-selected={activeRaceTab === "mechanics"}
+            aria-controls="race-panel-mechanics"
+            tabIndex={activeRaceTab === "mechanics" ? 0 : -1}
+            onClick={() => setActiveRaceTab("mechanics")}
+            onKeyDown={(e) => handleTabKeyDown(e, "race")}
+            className={`flex-1 py-3 text-xs uppercase font-heading font-black tracking-wider transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary cursor-pointer text-center ${
+              activeRaceTab === "mechanics"
+                ? "border-b-2 border-primary text-primary bg-[#1a1025]/30 font-bold"
+                : "text-[#8a8a93] hover:text-[#e8dfc0] hover:bg-white/[0.01]"
+            }`}
+          >
+            Mecânicas e Regras
+          </button>
+        </div>
+
+        <div className="space-y-6 p-4 sm:p-6">
+          {activeRaceTab === "lore" && (
+            <div
+              id="race-panel-lore"
+              role="tabpanel"
+              aria-labelledby="race-tab-lore"
+              className="space-y-5 animate-in fade-in duration-200 text-left"
+            >
+              <div className="flex flex-col sm:flex-row items-start gap-6">
+                <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-2xl overflow-hidden shrink-0 border-2 border-[#c9a84c]/20 shadow-[0_0_20px_rgba(0,0,0,0.8)] relative group">
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent z-10" />
+                  <img 
+                    src={getRaceClassImage(selectedRace.name, selectedClass?.name)} 
+                    alt={selectedRace.name} 
+                    className="w-full h-full object-cover object-center scale-105 group-hover:scale-100 transition-transform duration-700 ease-out" 
+                  />
+                </div>
+                
+                <div className="space-y-3 min-w-0">
+                  <div>
+                    <span className="text-[9px] uppercase tracking-widest text-[#c9a84c] font-heading font-bold block">Linhagem Ancestral</span>
+                    <h3 className="text-2xl sm:text-3xl font-heading font-black text-white uppercase tracking-wider truncate">{selectedRace.name}</h3>
+                  </div>
+
+                  {raceLore ? (
+                    <p className="text-xs text-[#e8dfc0] italic font-serif leading-relaxed pl-3 border-l border-[#c9a84c]/40 py-0.5">
+                      {raceLore.introduction}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-[#8a8a93] font-serif leading-relaxed">
+                      {RACE_DETAILS_ENRICHMENT[selectedRace.name]?.lore || selectedRace.desc}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {raceLore ? (
+                <div className="space-y-4 pt-2">
+                  <div className="space-y-1">
+                    <h4 className="text-[9px] font-heading font-bold text-[#c9a84c] uppercase tracking-widest">Quem são</h4>
+                    <p className="text-xs text-[#8a8a93] font-serif leading-relaxed">{raceLore.identity}</p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <h4 className="text-[9px] font-heading font-bold text-[#c9a84c] uppercase tracking-widest">Como é jogar</h4>
+                    <p className="text-xs text-[#8a8a93] font-serif leading-relaxed">{raceLore.gameplayFantasy}</p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <h4 className="text-[9px] font-heading font-bold text-[#c9a84c] uppercase tracking-widest">Imagine seu personagem</h4>
+                    <ul className="list-disc pl-4 space-y-1">
+                      {raceLore.characterIdeas.map((idea, i) => (
+                        <li key={i} className="text-xs text-[#8a8a93] font-serif leading-relaxed">{idea}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="p-3.5 bg-purple-950/10 border border-purple-900/30 rounded-xl space-y-1">
+                    <span className="text-[9px] text-purple-300 uppercase font-bold tracking-widest">Pergunta para o jogador</span>
+                    <p className="text-xs text-[#e8dfc0] font-serif italic leading-relaxed">“{raceLore.playerQuestion}”</p>
+                  </div>
+                </div>
+              ) : (
+                RACE_DETAILS_ENRICHMENT[selectedRace.name]?.quote && (
+                  <div className="pl-4 border-l-2 border-[#c9a84c] py-1 bg-white/[0.01] rounded-r-md">
+                    <p className="text-xs text-[#e8dfc0] italic font-serif leading-relaxed">
+                      {RACE_DETAILS_ENRICHMENT[selectedRace.name].quote}
+                    </p>
+                  </div>
+                )
+              )}
+            </div>
+          )}
+
+          {activeRaceTab === "mechanics" && (
+            <div
+              id="race-panel-mechanics"
+              role="tabpanel"
+              aria-labelledby="race-tab-mechanics"
+              className="space-y-5 animate-in fade-in duration-200 text-left"
+            >
+              {/* 1. Resumo Mecânico (Topo) */}
+              <div className="bg-[#0f0f18]/60 p-4 rounded-xl border border-white/5 space-y-2">
+                <div className="flex flex-wrap gap-2.5 text-[10px] font-bold uppercase tracking-wider">
+                  <span className="bg-primary/10 border border-primary/20 text-primary px-2.5 py-1 rounded-lg">
+                    Tamanho: {specs.size}
+                  </span>
+                  <span className="bg-purple-950/40 border border-purple-500/20 text-purple-300 px-2.5 py-1 rounded-lg">
+                    Deslocamento: {specs.speed}
+                  </span>
+                  {attributeBonusText && (
+                    <span className="bg-amber-950/40 border border-amber-500/20 text-amber-300 px-2.5 py-1 rounded-lg">
+                      Bônus: {attributeBonusText}
+                    </span>
+                  )}
+                </div>
+                {getRacePresentation(selectedRace.name)?.recommendedFor && (
+                  <p className="text-[10px] text-gray-400 mt-1">
+                    <span className="text-[#c9a84c] uppercase font-bold tracking-wider mr-1">Bom para:</span>
+                    {getRacePresentation(selectedRace.name)!.recommendedFor}
+                  </p>
+                )}
+              </div>
+
+              {/* 2. O que você recebe agora */}
+              {RACE_DETAILS_ENRICHMENT[selectedRace.name]?.traits && (
+                <div className="space-y-2">
+                  <p className="text-[10px] font-heading font-bold text-gray-500 uppercase tracking-widest">Habilidades Raciais Inatas</p>
+                  <div className="divide-y divide-white/5 border-t border-b border-white/5">
+                    {RACE_DETAILS_ENRICHMENT[selectedRace.name].traits.map((trait, idx) => {
+                      const featureDetail = getFeatureDetail(trait.name, trait.desc);
+                      const hasDetails = hasUsefulFeatureDetails(featureDetail);
+                      return (
+                        <div key={idx} className="flex justify-between items-center py-2.5">
+                          <div className="pr-4">
+                            <span className="text-xs font-bold text-white block">{trait.name}</span>
+                            <span className="text-[10px] text-gray-400 block mt-0.5">{trait.desc}</span>
+                          </div>
+                          {hasDetails && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveRacialFeature(featureDetail)}
+                              className="text-primary hover:text-white transition-colors p-1 shrink-0"
+                              aria-label={`Ver detalhes de ${trait.name}`}
+                            >
+                              <Info className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* 3. Suas Escolhas (Somente quando relevante / múltiplas subraças) */}
+              {hasMultipleSubraces && (
+                <div className="space-y-3 pt-2">
+                  <div className="flex justify-between items-center">
+                    <p className="text-[10px] font-heading font-bold text-[#c9a84c] uppercase tracking-widest">Suas Escolhas</p>
+                    <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                      selectedSubrace 
+                        ? "bg-zinc-800 text-gray-400" 
+                        : "bg-amber-500/10 border border-amber-500/20 text-amber-400"
+                    }`}>
+                      {selectedSubrace ? `Selecionada: ${selectedSubrace.name}` : "Subraça: 0 de 1 selecionada"}
+                    </span>
+                  </div>
+                  
+                  <div className="grid grid-cols-1 gap-2.5">
+                    {subList.map((sub: any) => {
+                      const isSubSelected = selectedSubrace?.id === sub.id;
+                      return (
+                        <div
+                          key={sub.id}
+                          role="radio"
+                          aria-checked={isSubSelected}
+                          tabIndex={0}
+                          onClick={() => setSelectedSubrace(sub)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedSubrace(sub);
+                            }
+                          }}
+                          className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all ${
+                            isSubSelected
+                              ? "bg-[#1a1025]/50 border-primary shadow-[0_0_20px_rgba(201,168,76,0.15)]"
+                              : "bg-[#07070b]/60 border-zinc-900 hover:border-zinc-800"
+                          }`}
+                        >
+                          <div className="flex justify-between items-center flex-wrap gap-2">
+                            <span className="font-heading text-xs font-bold text-white uppercase">{sub.name}</span>
+                            <div className="flex gap-1.5 flex-wrap">
+                              {(() => {
+                                const { fixedEntries, choiceText } = getSubraceBonusSummary(sub);
+                                return (
+                                  <>
+                                    {fixedEntries.map(([stat, val]) => (
+                                      <span key={stat} className="bg-primary/10 border border-primary/20 text-primary font-bold text-[9px] px-1.5 py-0.5 rounded">
+                                        {stat} +{val}
+                                      </span>
+                                    ))}
+                                    {choiceText && (
+                                      <span className="bg-purple-500/10 border border-purple-500/20 text-purple-300 font-bold text-[9px] px-1.5 py-0.5 rounded">
+                                        {choiceText}
+                                      </span>
+                                    )}
+                                  </>
+                                );
+                              })()}
+                            </div>
+                          </div>
+                          <p className="text-[10px] text-[#8a8a93] italic mt-1.5 font-serif leading-relaxed">"{sub.desc}"</p>
+                          <div className="flex flex-wrap gap-1.5 mt-3">
+                            {sub.traits.map((t: any, traitIdx: number) => {
+                              const featureDetail = getFeatureDetail(t, "Habilidade da subraça.");
+                              const hasDetails = hasUsefulFeatureDetails(featureDetail);
+                              return (
+                                <span
+                                  key={traitIdx}
+                                  className="inline-flex items-center gap-1 bg-zinc-800/80 text-[#e8dfc0] text-[9px] px-2 py-0.5 rounded border border-white/5 font-medium cursor-default"
+                                >
+                                  {t}
+                                  {hasDetails && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setActiveRacialFeature(featureDetail);
+                                      }}
+                                      className="text-[#c9a84c] hover:text-white transition-colors ml-0.5"
+                                      aria-label={`Detalhes de ${t}`}
+                                    >
+                                      <Info className="w-2.5 h-2.5" />
+                                    </button>
+                                  )}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {renderFlexibleBonusSelectionBox()}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderClassDetailsContent = () => {
+    if (!selectedClass) return null;
+    const classLore = getClassLore(selectedClass.name);
+    const classPresentation = getClassPresentation(selectedClass.name);
+    const starterKit = getClassStarterKit(selectedClass.name);
+    const equipText = starterKit.map(item => item.name).join(", ");
+    const subclassLevel = getSubclassChoiceLevel(selectedClass.name);
+
+    return (
+      <div className="space-y-6">
+        {/* Tabs Header */}
+        <div role="tablist" aria-label="Detalhes da Classe" className="flex border-b border-[#c9a84c]/20 shrink-0 bg-black/40 rounded-t-2xl overflow-hidden">
+          <button
+            id="class-tab-lore"
+            role="tab"
+            aria-selected={activeClassTab === "lore"}
+            aria-controls="class-panel-lore"
+            tabIndex={activeClassTab === "lore" ? 0 : -1}
+            onClick={() => setActiveClassTab("lore")}
+            onKeyDown={(e) => handleTabKeyDown(e, "class")}
+            className={`flex-1 py-3 text-xs uppercase font-heading font-black tracking-wider transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary cursor-pointer text-center ${
+              activeClassTab === "lore"
+                ? "border-b-2 border-primary text-primary bg-[#1a1025]/30 font-bold"
+                : "text-[#8a8a93] hover:text-[#e8dfc0] hover:bg-white/[0.01]"
+            }`}
+          >
+            História e Lore
+          </button>
+          <button
+            id="class-tab-mechanics"
+            role="tab"
+            aria-selected={activeClassTab === "mechanics"}
+            aria-controls="class-panel-mechanics"
+            tabIndex={activeClassTab === "mechanics" ? 0 : -1}
+            onClick={() => setActiveClassTab("mechanics")}
+            onKeyDown={(e) => handleTabKeyDown(e, "class")}
+            className={`flex-1 py-3 text-xs uppercase font-heading font-black tracking-wider transition-all focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary cursor-pointer text-center ${
+              activeClassTab === "mechanics"
+                ? "border-b-2 border-primary text-primary bg-[#1a1025]/30 font-bold"
+                : "text-[#8a8a93] hover:text-[#e8dfc0] hover:bg-white/[0.01]"
+            }`}
+          >
+            Mecânicas e Regras
+          </button>
+        </div>
+
+        <div className="space-y-6 p-4 sm:p-6">
+          {activeClassTab === "lore" && (
+            <div
+              id="class-panel-lore"
+              role="tabpanel"
+              aria-labelledby="class-tab-lore"
+              className="space-y-5 animate-in fade-in duration-200 text-left"
+            >
+              <div className="flex flex-col sm:flex-row items-start gap-6">
+                <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-2xl overflow-hidden shrink-0 border-2 border-[#c9a84c]/20 shadow-[0_0_20px_rgba(0,0,0,0.8)] relative group">
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent z-10" />
+                  <img 
+                    src={getClassPresetImage(selectedClass.name)} 
+                    alt={selectedClass.name} 
+                    className="w-full h-full object-cover object-center scale-105 group-hover:scale-100 transition-transform duration-700 ease-out" 
+                  />
+                </div>
+
+                <div className="space-y-3 min-w-0">
+                  <div>
+                    <span className="text-[9px] uppercase tracking-widest text-[#c9a84c] font-heading font-bold block">Caminho & Vocação</span>
+                    <h3 className="text-2xl sm:text-3xl font-heading font-black text-white uppercase tracking-wider truncate">{selectedClass.name}</h3>
+                  </div>
+                  {classLore ? (
+                    <p className="text-xs text-[#e8dfc0] italic font-serif leading-relaxed pl-3 border-l border-[#c9a84c]/40 py-0.5">
+                      {classLore.introduction}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-[#8a8a93] font-serif leading-relaxed">
+                      {selectedClass.desc}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {classLore && (
+                <div className="space-y-4 pt-2">
+                  <div className="space-y-1">
+                    <h4 className="text-[9px] font-heading font-bold text-[#c9a84c] uppercase tracking-widest">Quem são</h4>
+                    <p className="text-xs text-[#8a8a93] font-serif leading-relaxed">{classLore.identity}</p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <h4 className="text-[9px] font-heading font-bold text-[#c9a84c] uppercase tracking-widest">Como é jogar</h4>
+                    <p className="text-xs text-[#8a8a93] font-serif leading-relaxed">{classLore.gameplayFantasy}</p>
+                  </div>
+
+                  <div className="space-y-1">
+                    <h4 className="text-[9px] font-heading font-bold text-[#c9a84c] uppercase tracking-widest">Imagine seu personagem</h4>
+                    <ul className="list-disc pl-4 space-y-1">
+                      {classLore.characterIdeas.map((idea, i) => (
+                        <li key={i} className="text-xs text-[#8a8a93] font-serif leading-relaxed">{idea}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="p-3.5 bg-purple-950/10 border border-purple-900/30 rounded-xl space-y-1">
+                    <span className="text-[9px] text-purple-300 uppercase font-bold tracking-widest">Pergunta para o jogador</span>
+                    <p className="text-xs text-[#e8dfc0] font-serif italic leading-relaxed">“{classLore.playerQuestion}”</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeClassTab === "mechanics" && (
+            <div
+              id="class-panel-mechanics"
+              role="tabpanel"
+              aria-labelledby="class-tab-mechanics"
+              className="space-y-5 animate-in fade-in duration-200 text-left"
+            >
+              {/* 1. Resumo Mecânico (Topo) */}
+              <div className="bg-[#0f0f18]/60 p-4 rounded-xl border border-white/5 space-y-2.5">
+                <div className="flex flex-wrap gap-2.5 text-[10px] font-bold uppercase tracking-wider">
+                  <span className="bg-primary/10 border border-primary/20 text-primary px-2.5 py-1 rounded-lg">
+                    Dado de Vida: {selectedClass.hitDie}
+                  </span>
+                  <span className="bg-purple-950/40 border border-purple-500/20 text-purple-300 px-2.5 py-1 rounded-lg">
+                    Atributo Principal: {selectedClass.primaryStat}
+                  </span>
+                  {classPresentation?.profile && (
+                    <span className="bg-amber-950/40 border border-amber-500/20 text-amber-300 px-2.5 py-1 rounded-lg">
+                      Perfil: {classPresentation.profile}
+                    </span>
+                  )}
+                </div>
+
+                {classPresentation?.summary && (
+                  <p className="text-xs text-[#8a8a93] font-serif leading-relaxed">{classPresentation.summary}</p>
+                )}
+
+                {/* Proficiências de Armadura e Armas */}
+                <div className="space-y-1 pt-1 border-t border-white/5">
+                  {classPresentation?.armors && (
+                    <p className="text-[10px] text-gray-300">
+                      <span className="text-[#c9a84c] uppercase font-bold tracking-wider mr-1">Armaduras:</span>
+                      {classPresentation.armors}
+                    </p>
+                  )}
+                  {classPresentation?.weapons && (
+                    <p className="text-[10px] text-gray-300">
+                      <span className="text-[#c9a84c] uppercase font-bold tracking-wider mr-1">Armas:</span>
+                      {classPresentation.weapons}
+                    </p>
+                  )}
+                </div>
+
+                {/* Salvaguardas Proficientes */}
+                {classPresentation?.savingThrows && (
+                  <div className="pt-1 border-t border-white/5 flex items-center gap-2">
+                    <span className="text-[10px] font-bold text-blue-400 uppercase tracking-wider">Salvaguardas Proficientes:</span>
+                    <div className="flex gap-1.5">
+                      {classPresentation.savingThrows.map((st) => (
+                        <span key={st} className="bg-blue-950/60 border border-blue-500/30 text-blue-300 font-bold text-[9px] px-2 py-0.5 rounded">
+                          {st}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {classPresentation?.recommendedFor && (
+                  <p className="text-[10px] text-gray-400 pt-1">
+                    <span className="text-[#c9a84c] uppercase font-bold tracking-wider mr-1">Bom para:</span>
+                    {classPresentation.recommendedFor}
+                  </p>
+                )}
+              </div>
+
+              {/* 2. O que você recebe agora */}
+              {getClassFeatures(selectedClass.name).length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-[10px] font-heading font-bold text-gray-500 uppercase tracking-widest font-heading">
+                    Características da Classe (Nível 1)
+                  </p>
+                  <div className="divide-y divide-white/5 border-t border-b border-white/5">
+                    {getClassFeatures(selectedClass.name).map((feat, idx) => {
+                      const featureDetail = getClassFeatureDetail(feat.name, feat.shortDescription);
+                      return (
+                        <div key={idx} className="flex justify-between items-center py-2.5">
+                          <div className="pr-4">
+                            <span className="text-xs font-bold text-white block">{feat.name}</span>
+                            <span className="text-[10px] text-gray-400 block mt-0.5">{feat.shortDescription}</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setActiveRacialFeature(featureDetail)}
+                            className="text-primary hover:text-white transition-colors p-1 shrink-0"
+                            aria-label={`Ver detalhes de ${feat.name}`}
+                          >
+                            <Info className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* 3. Suas Escolhas nesta etapa */}
+              <div className="space-y-2">
+                <p className="text-[10px] font-heading font-bold text-gray-500 uppercase tracking-widest">Suas Escolhas nesta etapa</p>
+                <div className="flex items-center gap-2 bg-zinc-950/20 border border-zinc-800 p-3.5 rounded-xl">
+                  <span className="text-xs text-gray-400 font-medium">Classe Selecionada:</span>
+                  <span className="text-xs font-bold text-white uppercase">{selectedClass.name}</span>
+                  <span className="ml-auto text-[10px] text-[#8a8a93] bg-zinc-800/80 px-2 py-0.5 rounded">Concluído</span>
+                </div>
+
+                {selectedClass.name === "Guerreiro" && (
+                  <div className="mt-3 space-y-2 pt-2 border-t border-zinc-800">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-primary font-bold uppercase tracking-wider">Estilo de Combate (Nível 1)</span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        selectedFightingStyle ? "bg-zinc-800 text-gray-300 border border-zinc-700" : "bg-amber-500/10 border border-amber-500/20 text-amber-400"
+                      }`}>
+                        {selectedFightingStyle ? `Selecionado: ${selectedFightingStyle}` : "Estilo: 0 de 1 selecionado"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2">
+                      {DND_FIGHTING_STYLES.map((fs) => {
+                        const isSelected = selectedFightingStyle === fs.name;
+                        return (
+                          <button
+                            key={fs.name}
+                            type="button"
+                            onClick={() => setSelectedFightingStyle(fs.name)}
+                            className={`w-full text-left p-3 rounded-xl border transition-all flex flex-col gap-1 cursor-pointer ${
+                              isSelected
+                                ? "bg-primary/15 border-primary shadow-[0_0_15px_rgba(201,168,76,0.15)] scale-[1.01]"
+                                : "bg-black/30 border-white/5 hover:border-white/20 hover:bg-white/5"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className={`text-xs font-bold ${isSelected ? "text-primary" : "text-white"}`}>{fs.name}</span>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-primary shrink-0" />}
+                            </div>
+                            <p className="text-[10px] text-gray-400 leading-relaxed">{fs.desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {subclassLevel === 1 && (
+                  <div className="mt-3 space-y-2 pt-3 border-t border-zinc-800">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs text-primary font-bold uppercase tracking-wider">
+                        {selectedClass.name === "Clérigo" ? "Domínio Divino" : selectedClass.name === "Bruxo" ? "Patrono Transcendental" : "Origem Feiticeira"} (Nível 1)
+                      </span>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        selectedSubclass ? "bg-zinc-800 text-gray-300 border border-zinc-700" : "bg-amber-500/10 border border-amber-500/20 text-amber-400"
+                      }`}>
+                        {selectedSubclass ? `Selecionada: ${selectedSubclass.name}` : "0 de 1 selecionada"}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-gray-500">Esta escolha faz parte da criação no conjunto de regras de 2014 e define recursos já no primeiro nível.</p>
+                    <div className="grid grid-cols-1 gap-2">
+                      {(SUBCLASSES[selectedClass.name] || []).map((sub: any) => {
+                        const active = selectedSubclass?.name === sub.name;
+                        return (
+                          <button
+                            type="button"
+                            key={sub.name}
+                            aria-pressed={active}
+                            onClick={() => setSelectedSubclass(sub)}
+                            className={`w-full rounded-xl border p-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                              active ? "border-primary bg-primary/15" : "border-white/5 bg-black/30 hover:border-white/20"
+                            }`}
+                          >
+                            <span className={`block text-xs font-bold ${active ? "text-primary" : "text-white"}`}>{sub.name}</span>
+                            <span className="mt-1 block text-[10px] leading-relaxed text-gray-400">{sub.desc}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 4. Equipamento Inicial (Simplificado) */}
+              {equipText && (
+                <div className="space-y-2">
+                  <p className="text-[10px] font-heading font-bold text-gray-500 uppercase tracking-widest">Equipamento Inicial</p>
+                  <div className="p-3.5 bg-black/20 border border-white/5 rounded-xl">
+                    <p className="text-xs text-[#8a8a93] leading-relaxed font-serif">{equipText}</p>
+                  </div>
+                </div>
+              )}
+
+              {/* 5. Especialização Futura (Caminho de Especialização) */}
+              <div className="pt-2 border-t border-white/5">
+                <div className="flex items-center gap-2 text-[10px] text-gray-400 font-medium">
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-[#8a8a93]">Nível {subclassLevel}</span>
+                  {subclassLevel > 1 ? (
+                    <span>Especialização de Classe (Subclasse) desbloqueada no nível <strong>{subclassLevel}</strong>.</span>
+                  ) : (
+                    <span>A especialização desta classe é escolhida agora, no nível <strong>1</strong>.</span>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+
+  const renderBackgroundDetailsContent = () => {
+    if (!selectedBackground) return null;
+    return (
+      <div className="space-y-6 text-left p-4 sm:p-6">
+        <div>
+          <h3 className="text-2xl font-heading font-black text-white uppercase">{selectedBackground.name}</h3>
+          <div className="flex gap-2 items-start mt-2 border-l-2 border-[#c9a84c] pl-3 py-1 bg-white/[0.02] rounded-r">
+            <Quote className="w-4 h-4 text-[#c9a84c] shrink-0 mt-0.5" />
+            <p className="text-xs text-[#c9a84c] italic font-serif leading-relaxed">"{selectedBackground.quote}"</p>
+          </div>
+          <p className="text-xs text-[#8a8a93] mt-4 font-serif leading-relaxed">{selectedBackground.desc}</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Skills */}
+          <div className="space-y-2 bg-black/40 p-4 rounded-xl border border-white/5">
+            <div className="flex items-center gap-2">
+              <Swords className="w-4 h-4 text-primary" />
+              <p className="text-[10px] font-heading font-bold text-primary/80 uppercase tracking-widest">Perícias</p>
+            </div>
+            <div className="flex flex-wrap gap-2 mt-2">
+              {selectedBackground.skills.map((skill: string) => (
+                <span key={skill} className="bg-primary/15 border border-primary/30 text-primary font-bold text-[10px] px-2 py-1 rounded-md">
+                  {skill}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Languages */}
+          {selectedBackground.languages && (
+            <div className="space-y-2 bg-black/40 p-4 rounded-xl border border-white/5">
+              <div className="flex items-center gap-2">
+                <Globe className="w-4 h-4 text-blue-400" />
+                <p className="text-[10px] font-heading font-bold text-blue-400/80 uppercase tracking-widest">Idiomas</p>
+              </div>
+              <ul className="list-disc pl-4 text-[10px] text-gray-300 space-y-1">
+                {selectedBackground.languages.map((lang: string, i: number) => <li key={i}>{lang}</li>)}
+              </ul>
+            </div>
+          )}
+
+          {/* Tools */}
+          {selectedBackground.tools && (
+            <div className="space-y-2 bg-black/40 p-4 rounded-xl border border-white/5">
+              <div className="flex items-center gap-2">
+                <Wrench className="w-4 h-4 text-orange-400" />
+                <p className="text-[10px] font-heading font-bold text-orange-400/80 uppercase tracking-widest">Ferramentas</p>
+              </div>
+              <ul className="list-disc pl-4 text-[10px] text-gray-300 space-y-1">
+                {selectedBackground.tools.map((tool: string, i: number) => <li key={i}>{tool}</li>)}
+              </ul>
+            </div>
+          )}
+
+          {/* Vehicles */}
+          {selectedBackground.vehicles && (
+            <div className="space-y-2 bg-black/40 p-4 rounded-xl border border-white/5">
+              <div className="flex items-center gap-2">
+                <Ship className="w-4 h-4 text-cyan-400" />
+                <p className="text-[10px] font-heading font-bold text-cyan-400/80 uppercase tracking-widest">Veículos</p>
+              </div>
+              <ul className="list-disc pl-4 text-[10px] text-gray-300 space-y-1">
+                {selectedBackground.vehicles.map((v: string, i: number) => <li key={i}>{v}</li>)}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {/* Equipment with Icons */}
+        <div className="space-y-3 bg-black/40 p-4 rounded-xl border border-white/5">
+          <div className="flex items-center gap-2">
+            <Backpack className="w-4 h-4 text-green-400" />
+            <p className="text-[10px] font-heading font-bold text-green-400/80 uppercase tracking-widest">Equipamento do Antecedente ({selectedBackground.name})</p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+            {selectedBackground.equipment.map((eq: string, i: number) => {
+              const iconPath = getBackgroundEquipIcon(eq);
+              return (
+                <div key={i} className="flex items-center gap-2.5 bg-green-900/10 border border-green-500/20 text-green-300 text-[10px] px-3 py-2 rounded-lg hover:bg-green-900/20 transition-colors">
+                  {iconPath ? (
+                    <div className="relative w-8 h-10 shrink-0">
+                      <NextImage src={iconPath} alt={eq} fill className="object-contain drop-shadow-[0_0_3px_rgba(110,184,103,0.4)]" sizes="32px" />
+                    </div>
+                  ) : (
+                    <Backpack className="w-4 h-4 text-green-500/60 shrink-0" />
+                  )}
+                  <span className="font-medium leading-tight">{eq}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Equipment of the Class */}
+        {selectedClass && (
+          <div className="space-y-3 bg-[#0f0f18]/90 p-4 rounded-xl border border-[#c9a84c]/20">
+            <div className="flex items-center gap-2">
+              <Sword className="w-4 h-4 text-[#c9a84c]" />
+              <p className="text-[10px] font-heading font-bold text-[#c9a84c]/80 uppercase tracking-widest">Equipamento da Classe ({selectedClass.name})</p>
+            </div>
+            <p className="text-[9px] text-gray-500 -mt-1">Kits e armas iniciais oficiais concedidos por sua vocação.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+              {getClassStarterKit(selectedClass.name).map((item, i) => {
+                return (
+                  <div key={i} className="flex items-center gap-2.5 bg-yellow-900/5 border border-yellow-500/10 text-[#e8dfc0] text-[10px] px-3 py-2.5 rounded-lg hover:bg-yellow-900/10 transition-colors">
+                    {item.type === "Arma" ? (
+                      <Sword className="w-3.5 h-3.5 text-red-400/80 shrink-0" />
+                    ) : item.type === "Armadura" || item.type === "Escudo" ? (
+                      <Shield className="w-3.5 h-3.5 text-blue-400/80 shrink-0" />
+                    ) : (
+                      <Backpack className="w-3.5 h-3.5 text-[#c9a84c]/60 shrink-0" />
+                    )}
+                    <span className="font-medium leading-tight">{item.name}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Feature */}
+        <div className="space-y-2 bg-gradient-to-br from-yellow-900/20 to-black/40 p-4 rounded-xl border border-yellow-500/20">
+          <div className="flex items-center gap-2">
+            <Star className="w-4 h-4 text-yellow-500" />
+            <p className="text-[10px] font-heading font-bold text-yellow-500/80 uppercase tracking-widest">Habilidade: {selectedBackground.featureName}</p>
+          </div>
+          <p className="text-xs text-gray-300 font-serif leading-relaxed mt-1">{selectedBackground.featureDesc}</p>
+        </div>
+      </div>
+    );
+  };
+
+  const getStepValidationMessage = () => {
+    const currentStepId = wizardSteps[step]?.id;
+    if (currentStepId === "race") {
+      if (!selectedRace) {
+        return "Selecione uma linhagem ancestral.";
+      }
+      const choiceSpec = getActiveChoiceSpec();
+      const requiredChoices = getActiveChoiceBonuses().length;
+      if (choiceSpec && flexibleAttributeSelections.length !== requiredChoices) {
+        return `Escolha ${requiredChoices} atributo(s) à escolha em 'Suas Escolhas' para avançar (${flexibleAttributeSelections.length}/${requiredChoices} escolhidos).`;
+      }
+    }
+    if (currentStepId === "class") {
+      if (!selectedClass) {
+        return "Escolha o caminho do seu herói.";
+      }
+      if (selectedClass.name === "Guerreiro" && !selectedFightingStyle) {
+        return "Selecione um Estilo de Combate disponível para o Guerreiro no Nível 1.";
+      }
+      if (getSubclassChoiceLevel(selectedClass.name) === 1 && !selectedSubclass) {
+        return `Selecione a especialização de ${selectedClass.name} disponível no Nível 1.`;
+      }
+    }
+    if (currentStepId === "background" && !selectedBackground) {
+      return "Selecione um antecedente.";
+    }
+    if (currentStepId === "stats") {
+      const choiceSpec = getActiveChoiceSpec();
+      const requiredChoices = getActiveChoiceBonuses().length;
+      if (choiceSpec && flexibleAttributeSelections.length !== requiredChoices) {
+        return `Escolha ${requiredChoices} atributo(s) racial(is) extra(s) para avançar (${flexibleAttributeSelections.length}/${requiredChoices} escolhidos).`;
+      }
+      if (genMethod === "point_buy" && !validatePointBuy(baseStats)) {
+        const remainingPointBuyPoints = 27 - Object.values(baseStats)
+          .reduce((total, score) => total + (POINT_BUY_COSTS[score] || 0), 0);
+        if (remainingPointBuyPoints > 0) {
+          return `Distribua todos os pontos (${remainingPointBuyPoints} restantes).`;
+        }
+        if (remainingPointBuyPoints < 0) {
+          return `Excesso de pontos distribuídos (${Math.abs(remainingPointBuyPoints)} excedidos).`;
+        }
+        return "Cada atributo deve estar estritamente entre 8 e 15.";
+      }
+    }
+    if (currentStepId === "skills") {
+      const remainingSkills = selectedClass ? (selectedClass.skillsCount - selectedSkills.length) : 0;
+      if (remainingSkills !== 0) {
+        return `Escolha mais ${Math.abs(remainingSkills)} perícia(s) para avançar.`;
+      }
+      if (selectedClass?.name === "Ladino" && selectedExpertise.length !== 2) {
+        return `Escolha 2 especializações do Ladino (${selectedExpertise.length}/2 escolhidas).`;
+      }
+    }
+    if (currentStepId === "spells" && (isSpellcaster || hasRacialCantripChoice)) {
+      const targetCantripCount = spellSelection.cantrips;
+      const targetSpellCount = spellSelection.spells;
+      const remainingCantrips = targetCantripCount - selectedCantrips.length;
+      const remainingSpells = targetSpellCount - selectedSpells.length;
+      if (remainingCantrips !== 0 || remainingSpells !== 0) {
+        let msg = "";
+        if (remainingCantrips > 0) msg += `Selecione ${remainingCantrips} Truque(s)`;
+        if (remainingSpells > 0) msg += `${msg ? " e " : ""}Selecione ${remainingSpells} Magia(s)`;
+        return `${msg}.`;
+      }
+    }
+    if (currentStepId === "identity" && !name.trim()) {
+      return "Digite o nome da sua lenda para avançar.";
+    }
+    return null;
+  };
+
+  const validationMsg = getStepValidationMessage();
+  const isNextDisabled = !!validationMsg;
+
+  const renderNavigationFooter = (position: 'desktop' | 'mobile') => {
+    const isMobile = position === 'mobile';
+    const containerClasses = isMobile
+      ? "md:hidden fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-md border-t border-border p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] flex justify-between items-center gap-4"
+      : "hidden md:flex justify-between items-center pt-4 border-t border-white/5";
+
+    const currentStepId = wizardSteps[step]?.id;
+    const isLastStep = step === wizardSteps.length - 1;
+
+    const handleNextClick = () => {
+      if (isNextDisabled) return;
+      
+      if (currentStepId === "stats" && genMethod === "point_buy" && !validatePointBuy(baseStats)) {
+        setError("Todos os atributos base devem ficar entre 8 e 15 e gastar exatamente 27 pontos.");
+        return;
+      }
+      
+      setError("");
+      if (isLastStep) {
+        handleSave();
+      } else {
+        setStep(prev => prev + 1);
+      }
+    };
+
+    const handleBackClick = () => {
+      if (step > 0) {
+        setStep(prev => prev - 1);
+      }
+    };
+
+    return (
+      <div className={containerClasses}>
+        {step > 0 ? (
+          <button 
+            type="button"
+            onClick={handleBackClick} 
+            className="text-xs font-bold text-[#8a8a93] hover:text-white transition-colors cursor-pointer py-2 px-3 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary rounded-lg"
+          >
+            Voltar
+          </button>
+        ) : (
+          <div />
+        )}
+
+        <div className="flex flex-col items-end gap-1">
+          {isNextDisabled && (
+            <span className="text-[9px] font-medium text-amber-500/90 font-serif italic text-right max-w-[200px] truncate leading-none">
+              {validationMsg}
+            </span>
+          )}
+          <Button 
+            type="button"
+            onClick={handleNextClick} 
+            disabled={isNextDisabled || (isLastStep && saving)}
+            className="btn-gold text-xs px-6 py-4.5 font-bold rounded-xl flex items-center gap-1.5 shrink-0"
+          >
+            {isLastStep ? (saving ? "Consagrando..." : "Consagrar Herói") : "Prosseguir"} <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+      </div>
+    );
+  };
 
   // Subraces effect
   useEffect(() => {
@@ -341,18 +1476,25 @@ export default function CharacterWizard() {
     } else {
       setSelectedSubrace(null);
     }
+    setFlexibleAttributeSelections([]);
+    setFlexibleAsiMode("two-one");
+    setActiveRaceTab("lore");
   }, [selectedRace]);
 
-  // Subclasses effect
+  // Reset flexible choices when switching subrace
+  useEffect(() => {
+    setFlexibleAttributeSelections([]);
+    setFlexibleAsiMode("two-one");
+  }, [selectedSubrace?.id]);
+
+  // Reset the subclass when the class changes. Level-1 subclasses are selected
+  // explicitly in the class step; later subclasses are selected on level-up.
   useEffect(() => {
     if (!selectedClass) return;
-    const subList = SUBCLASSES[selectedClass.name];
-    if (subList && subList.length > 0) {
-      setSelectedSubclass(subList[0]);
-    } else {
-      setSelectedSubclass(null);
-    }
+    setSelectedSubclass(null);
     setSelectedSkills([]);
+    setSelectedExpertise([]);
+    setActiveClassTab("lore");
   }, [selectedClass]);
 
   // Point Buy calc
@@ -377,8 +1519,22 @@ export default function CharacterWizard() {
 
   const getFinalStat = (stat: string) => {
     let final = baseStats[stat] || 8;
-    if (selectedSubrace && selectedSubrace.bonus[stat]) {
-      final += selectedSubrace.bonus[stat];
+    if (selectedSubrace) {
+      if (selectedSubrace.bonus && typeof selectedSubrace.bonus[stat] === "number") {
+        final += selectedSubrace.bonus[stat];
+      }
+      if (selectedSubrace.choice && flexibleAttributeSelections.includes(stat)) {
+        const choiceIndex = flexibleAttributeSelections.indexOf(stat);
+        final += getActiveChoiceBonuses()[choiceIndex] ?? (selectedSubrace.choice.bonus || 1);
+      }
+    } else if (selectedRace) {
+      if (selectedRace.bonus && typeof selectedRace.bonus[stat] === "number") {
+        final += selectedRace.bonus[stat];
+      }
+      if (selectedRace.choice && flexibleAttributeSelections.includes(stat)) {
+        const choiceIndex = flexibleAttributeSelections.indexOf(stat);
+        final += getActiveChoiceBonuses()[choiceIndex] ?? (selectedRace.choice.bonus || 1);
+      }
     }
     return final;
   };
@@ -465,7 +1621,7 @@ export default function CharacterWizard() {
     try {
       const res = await fetch("/api/assistant", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
         body: JSON.stringify({
           messages: [{
             role: "user",
@@ -486,33 +1642,52 @@ export default function CharacterWizard() {
     if (!aiPrompt.trim()) return;
     setAiGenerating(true);
     try {
+      const raceNames = RACES.map(r => r.name).join(", ");
+      const classNames = classes.map(c => c.name).join(", ");
+      const bgNames = BACKGROUNDS.map(b => b.name).join(", ");
+      const alignmentNames = ALIGNMENTS.join(", ");
+
       const res = await fetch("/api/assistant?json=true", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(await getApiAuthHeaders()) },
         body: JSON.stringify({
           messages: [{
             role: "user",
-            content: `Com base neste conceito de RPG: "${aiPrompt}". Retorne um JSON Puro contendo:
-            "race" (Humano, Elfo, Anão, Halfling, Tiefling, Gnomo, Draconato, Meio-Elfo, Meio-Orc),
-            "char_class" (nome exato em português de uma das 12 classes clássicas de D&D),
-            "name" (um nome de dark fantasy).`
+            content: `Com base neste conceito de RPG: "${aiPrompt}". Retorne um JSON Puro contendo EXATAMENTE as seguintes chaves, escolhendo as opções que melhor combinam com o conceito:
+            "race" (Escolha uma: ${raceNames}),
+            "char_class" (Escolha uma: ${classNames}),
+            "background" (Escolha um: ${bgNames}),
+            "alignment" (Escolha um: ${alignmentNames}),
+            "name" (um nome épico de dark fantasy),
+            "lore" (um parágrafo poético contando o passado e motivação deste herói baseado no conceito). Retorne APENAS o objeto JSON puro sem marcação markdown.`
           }]
         })
       });
       const data = await res.json();
-      const parsed = JSON.parse(data.reply);
+      
+      if (!data.reply) {
+        throw new Error(data.error || "A IA não retornou uma resposta válida.");
+      }
+
+      // Remove any markdown code blocks that the AI might add
+      const cleanReply = data.reply.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      const parsed = JSON.parse(cleanReply);
       
       const matchedRace = RACES.find(r => r.name.toLowerCase() === parsed.race?.toLowerCase()) || RACES[0];
       const matchedClass = classes.find(c => c.name.toLowerCase() === parsed.char_class?.toLowerCase()) || classes[0];
+      const matchedBg = BACKGROUNDS.find(b => b.name.toLowerCase() === parsed.background?.toLowerCase()) || BACKGROUNDS[0];
+      const matchedAlignment = ALIGNMENTS.find(a => a.toLowerCase() === parsed.alignment?.toLowerCase()) || ALIGNMENTS[4];
       
       setSelectedRace(matchedRace);
       if (matchedClass) setSelectedClass(matchedClass);
+      setSelectedBackground(matchedBg);
+      setAlignment(matchedAlignment);
       if (parsed.name) setName(parsed.name);
+      if (parsed.lore) setAiLore(parsed.lore);
       
       setStep(1);
-    } catch (e) {
-      console.error(e);
-      setError("A IA falhou em materializar o conceito. Prossiga manualmente.");
+    } catch (e: any) {
+      setError(e.message || "A IA falhou em materializar o conceito. Prossiga manualmente.");
     } finally {
       setAiGenerating(false);
     }
@@ -524,8 +1699,8 @@ export default function CharacterWizard() {
       return;
     }
     if (genMethod === "point_buy" && !validatePointBuy(baseStats)) {
-      setError("No modo Compra de Pontos, todos os atributos base devem estar estritamente entre 8 e 15.");
-      setStep(4);
+      setError("No modo Compra de Pontos, os seis atributos devem ficar entre 8 e 15 e usar exatamente 27 pontos.");
+      setStep(getStepIndex("stats"));
       return;
     }
     setSaving(true);
@@ -544,32 +1719,154 @@ export default function CharacterWizard() {
         CAR: getFinalStat("CAR")
       };
 
-      const characterData = {
+      // Traços raciais não podem ficar somente na tela de criação. Em especial,
+      // os idiomas precisam acompanhar a ficha depois que o personagem é salvo.
+      const baseRaceTraits = RACE_DETAILS_ENRICHMENT[selectedRace?.name]?.traits || [];
+      const subraceTraits = selectedSubrace?.traits || [];
+      const rTraits = [...baseRaceTraits, ...subraceTraits].filter((trait: any, index: number, all: any[]) => {
+        const traitName = typeof trait === "string" ? trait : trait?.name;
+        return all.findIndex(candidate => (typeof candidate === "string" ? candidate : candidate?.name) === traitName) === index;
+      });
+      const racialLanguages = rTraits
+        .filter((trait: any) => (typeof trait === "string" ? trait : trait?.name || "").toLowerCase().includes("idioma"))
+        .map((trait: any) => typeof trait === "string" ? trait : trait.desc)
+        .filter(Boolean);
+      const racialSkillProficiencies = ALL_SKILLS
+        .filter(skill => rTraits.some((trait: any) => {
+          const traitText = typeof trait === "string"
+            ? trait
+            : `${trait?.name || ""} ${trait?.desc || ""}`;
+          const normalizedTrait = normalizeString(traitText);
+          return normalizedTrait.includes("profici") && normalizedTrait.includes(normalizeString(skill.name));
+        }))
+        .map(skill => skill.name);
+      const trainedSkills = Array.from(new Set([
+        ...selectedBackground.skills,
+        ...selectedSkills,
+        ...racialSkillProficiencies,
+      ]));
+      const classSavingThrows = CLASS_SAVING_THROWS[selectedClass?.name || "Guerreiro"] || [];
+      const characterLanguages = Array.from(new Set([...(selectedBackground.languages || []), ...racialLanguages]));
+
+      const conScoreVal = finalStatsObj.CON;
+      const conModVal = Math.floor((conScoreVal - 10) / 2);
+      const desScoreVal = finalStatsObj.DES;
+      const desModVal = Math.floor((desScoreVal - 10) / 2);
+      const sabScoreVal = finalStatsObj.SAB;
+      const sabModVal = Math.floor((sabScoreVal - 10) / 2);
+
+      // HP
+      const hitDieNumber = selectedClass ? parseInt(selectedClass.hitDie.replace("d", "")) : 8;
+      let hpTotal = hitDieNumber + conModVal;
+      if (selectedSubrace?.id === "anao_colina") {
+        hpTotal += 1;
+      }
+
+      // CA
+      let caTotal = 10 + desModVal;
+      if (selectedClass?.name === "Bárbaro") {
+        caTotal = 10 + desModVal + conModVal;
+      } else if (selectedClass?.name === "Monge") {
+        caTotal = 10 + desModVal + sabModVal;
+      }
+      if (selectedRace?.name === "Tortle") {
+        caTotal = 17;
+      } else if (selectedRace?.name === "Loxodon") {
+        caTotal = Math.max(caTotal, 12 + conModVal);
+      } else if (selectedRace?.name === "Thri-kreen") {
+        caTotal = Math.max(caTotal, 13 + desModVal);
+      }
+      if (selectedRace?.name === "Warforged" || selectedSubrace?.id === "warforged_padrao") {
+        caTotal += 1;
+      }
+
+      const characterData: any = {
         user_id: userId,
         name: name,
         race: `${selectedRace.name} (${selectedSubrace?.name || "Padrão"})`,
         char_class: selectedClass?.name || "Guerreiro",
         subclass: selectedSubclass?.name || "",
         level: 1,
+        max_hp: hpTotal,
+        current_hp: hpTotal,
+        armor_class: 10, // Temporário, calculado logo abaixo
         stats: {
           ...finalStatsObj,
+          fightingStyle: selectedClass?.name === "Guerreiro" ? selectedFightingStyle : "",
+          racialChoices: flexibleAttributeSelections,
+          raceName: selectedRace.name,
+          racialSubraceId: selectedSubrace?.id || "",
+          subraceName: selectedSubrace?.name || "",
+          maxHp: hpTotal,
+          currentHp: hpTotal,
+          hpHistory: [{ level: 1, rolled: hitDieNumber, method: "max" }],
           subclass: selectedSubclass?.name || "",
           background_feature: { name: selectedBackground.featureName, desc: selectedBackground.featureDesc },
-          languages: selectedBackground.languages || [],
+          alignment,
+          personalityTraits,
+          ideals,
+          bonds,
+          flaws,
+          appearance,
+          languages: characterLanguages,
           tools: selectedBackground.tools || [],
           vehicles: selectedBackground.vehicles || [],
-          proficiencies: [...selectedBackground.skills, ...selectedSkills]
+          proficiencies: trainedSkills,
+          expertise: selectedExpertise,
+          saving_throws: classSavingThrows,
+          racialBonusMode: flexibleAsiMode,
         },
+        skills: trainedSkills,
+        proficiencies: trainedSkills,
+        savingThrows: classSavingThrows,
+        saving_throws: classSavingThrows,
+        languages: characterLanguages,
+        tools: selectedBackground.tools || [],
+        vehicles: selectedBackground.vehicles || [],
         inventory: [
           ...selectedBackground.equipment.map((item: string) => ({ name: item, type: "Equipamento/Antecedente" })),
-          { name: "Armadura de Couro", type: "Armadura", bonus: 11 },
-          { name: "Espada (Dano 1d6)", type: "Arma" },
-          { name: "Bolsa de Aventureiro", type: "Equipamento" }
+          ...getClassStarterKit(selectedClass?.name || "Guerreiro")
         ],
-        spells: [...selectedCantrips, ...selectedSpells],
+        spells: Array.from(new Set([
+          ...selectedCantrips,
+          ...selectedSpells,
+          ...getFixedRacialSpells(selectedRace?.name, selectedSubrace?.id, selectedSubrace?.name)
+        ])),
         image_url: imageUrl,
         lore: aiLore || `Um ${selectedRace.name} ${selectedClass?.name} trilhando a sina de ${selectedBackground.name}.`
       };
+
+      // Cálculo de CA dinâmico e preciso seguindo as regras oficiais e o kit de inventário
+      characterData.armor_class = calculateArmorClass(characterData, characterData.inventory);
+
+      // Build features array with Fighting Style, Class features, and Racial traits
+      const characterFeatures: any[] = [];
+      if (selectedClass?.name === "Guerreiro" && selectedFightingStyle) {
+        const fsObj = DND_FIGHTING_STYLES.find(f => f.name === selectedFightingStyle);
+        characterFeatures.push({
+          id: `fighting_style_${selectedFightingStyle}`,
+          name: `Estilo de Combate: ${selectedFightingStyle}`,
+          desc: fsObj?.desc || "Especialização marcial escolhida no nível 1."
+        });
+      }
+      const cFeatures = getClassFeatures(selectedClass?.name || "Guerreiro");
+      cFeatures.forEach(cf => {
+        characterFeatures.push({
+          id: `class_${cf.name}`,
+          name: cf.name,
+          desc: cf.shortDescription
+        });
+      });
+      rTraits.forEach((t: any, i: number) => {
+        const tName = typeof t === "string" ? t : (t.name || `Habilidade ${i+1}`);
+        const tDesc = typeof t === "string" ? t : (t.desc || "");
+        characterFeatures.push({
+          id: `race_${i}`,
+          name: tName,
+          desc: tDesc
+        });
+      });
+      characterData.features = characterFeatures;
 
       const normalizedData = normalizeCharacterPayload(characterData);
 
@@ -588,13 +1885,6 @@ export default function CharacterWizard() {
   };
 
   // Filter spells dynamically
-  const isSpellcaster = selectedClass && hasSpellbook(selectedClass.name, selectedSubclass?.name, 1);
-  const availableCantrips = isSpellcaster 
-    ? spellsData.filter(s => s.level === 0 && s.classes.includes(selectedClass.name))
-    : [];
-  const availableSpells = isSpellcaster
-    ? spellsData.filter(s => s.level === 1 && s.classes.includes(selectedClass.name))
-    : [];
   const autoAllocateStats = () => {
     if (!selectedClass) return;
     const name = selectedClass.name;
@@ -632,22 +1922,20 @@ export default function CharacterWizard() {
   };
 
   const autoSelectSpells = () => {
-    if (!isSpellcaster) return;
-    const cNames = availableCantrips.slice(0, 2).map(c => c.name_pt);
-    const sNames = availableSpells.slice(0, 2).map(s => s.name_pt);
+    if (!isSpellcaster && !hasRacialCantripChoice) return;
+    // O número de magias de 1º nível varia por classe (4 para Bardo,
+    // 6 no grimório do Mago, ou modificador + nível para Clérigo/Druida).
+    // Nunca use um limite fixo aqui: ele deixava o personagem preso nesta etapa.
+    const cNames = availableCantrips.slice(0, spellSelection.cantrips).map(c => c.name_pt);
+    const sNames = availableSpells.slice(0, spellSelection.spells).map(s => s.name_pt);
     setSelectedCantrips(cNames);
     setSelectedSpells(sNames);
   };
 
-  const wizardSteps = STEPS.filter(s => s.id !== "spells" || isSpellcaster);
-  const getStepIndex = (id: string) => {
-    return wizardSteps.findIndex(s => s.id === id);
-  };
 
-  const progress = (step / (wizardSteps.length - 1)) * 100;
 
   return (
-    <div className="min-h-screen bg-arcane-gradient relative overflow-hidden flex flex-col font-sans">
+    <div className="min-h-screen bg-arcane-gradient relative overflow-x-hidden flex flex-col font-sans">
       <div className="absolute inset-0 bg-rune-pattern opacity-[0.02] pointer-events-none" />
 
       {/* Glow ambient background */}
@@ -665,7 +1953,17 @@ export default function CharacterWizard() {
               Retornar ao Tomo
             </button>
             <span className="font-heading font-black text-shimmer text-lg tracking-widest uppercase">CONJURAÇÃO DE HERÓI</span>
-            <span className="text-xs text-[#c9a84c] font-heading font-bold">{step + 1} de {wizardSteps.length}</span>
+            <div className="flex items-center gap-4">
+              <button
+                onClick={toggleMusic}
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold transition-all border uppercase tracking-wider ${isMusicPlaying ? 'bg-primary/10 text-primary border-primary/40 shadow-[0_0_15px_rgba(201,168,76,0.2)]' : 'bg-white/5 hover:bg-white/10 text-gray-400 hover:text-primary border-white/5'}`}
+                title={isMusicPlaying ? "Pausar música épica" : "Tocar música épica"}
+              >
+                {isMusicPlaying ? <Volume2 className="w-3 h-3 text-primary animate-pulse" /> : <VolumeX className="w-3 h-3 text-gray-500" />}
+                Som
+              </button>
+              <span className="text-xs text-[#c9a84c] font-heading font-bold">{step + 1} de {wizardSteps.length}</span>
+            </div>
           </div>
 
           <div className="h-1 bg-white/5 rounded-full overflow-hidden">
@@ -673,7 +1971,8 @@ export default function CharacterWizard() {
               style={{ width: `${progress}%` }} />
           </div>
 
-          <div className="flex justify-between mt-3 overflow-x-auto gap-2">
+          {/* Desktop Stepper */}
+          <div className="hidden md:flex justify-between mt-3 overflow-x-auto gap-2">
             {wizardSteps.map((s, i) => (
               <button key={s.id} onClick={() => i <= step && setStep(i)}
                 className={`flex items-center gap-1.5 text-[10px] uppercase font-bold tracking-wider transition-colors ${i <= step ? "text-[#c9a84c] cursor-pointer" : "text-[#8a8a93]/30 cursor-default"}`}>
@@ -684,312 +1983,181 @@ export default function CharacterWizard() {
               </button>
             ))}
           </div>
+
+          {/* Mobile Stepper */}
+          <div className="flex md:hidden flex-col items-center gap-1 mt-2 text-center">
+            <span className="text-[10px] uppercase tracking-widest text-[#c9a84c] font-heading font-black">
+              Etapa {step + 1} de {wizardSteps.length}
+            </span>
+            <span className="text-sm font-heading font-black text-white uppercase tracking-wider">
+              {wizardSteps[step]?.label}
+            </span>
+          </div>
         </div>
       </header>
 
       {/* Main Wizard Area */}
-      <div className="flex-1 flex flex-col justify-center py-10 relative z-10 px-6 max-w-5xl mx-auto w-full">
+      <div className="flex-1 flex flex-col justify-start py-8 sm:py-10 pb-28 md:pb-10 relative z-10 px-4 sm:px-6 max-w-6xl mx-auto w-full">
 
-        {/* ── STEP 0: ORIGEM/CONCEITO ── */}
-        {step === 0 && (
-          <div className="space-y-8 animate-scale-in text-center max-w-2xl mx-auto">
-            <div className="space-y-4">
-              <div className="w-16 h-16 mx-auto rounded-2xl flex items-center justify-center text-3xl animate-float bg-gradient-to-br from-[#9c8033] to-[#c9a84c] shadow-[0_0_35px_rgba(201,168,76,0.35)]">
-                🌌
-              </div>
-              <h2 className="text-3xl md:text-4xl font-heading font-black text-white leading-tight uppercase tracking-wider">
-                Invoque seu Protagonista
-              </h2>
-              <p className="text-[#8a8a93] text-sm leading-relaxed font-serif">
-                Utilize o Mestre Assistente para materializar uma lenda com IA instantaneamente, ou molde-o passo a passo através das escrituras ancestrais do D&D.
-              </p>
-            </div>
-
-            {/* Concept Prompt Generator */}
-            <div className="border border-purple-900/30 bg-purple-950/5 p-6 rounded-2xl text-left space-y-4 shadow-xl">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-purple-800 to-purple-900">
-                  <Sparkles className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <p className="font-heading text-xs font-bold text-white uppercase tracking-wider">Mestre Conjurador (IA)</p>
-                  <p className="text-[10px] text-[#8a8a93]">Descreva a essência do seu herói e eu preencho o básico</p>
-                </div>
-              </div>
-              <Textarea
-                value={aiPrompt}
-                onChange={e => setAiPrompt(e.target.value)}
-                placeholder="Ex: Um bruxo misterioso da linhagem de Asmodeus com sede de pactos antigos..."
-                className="bg-black/30 border-purple-900/30 text-xs text-white placeholder-zinc-700 h-24 focus:border-purple-400/40"
-              />
-              <button 
-                onClick={generateFromConcept} 
-                disabled={!aiPrompt.trim() || aiGenerating}
-                className="btn-arcane w-full flex items-center justify-center gap-2 text-xs"
-              >
-                {aiGenerating ? "Consagrando Conceito..." : "Materializar Herói"}
-              </button>
-            </div>
-
-            <div className="divider-rune">Ou siga a ordem tradicional</div>
-
-            <button onClick={() => setStep(1)} className="btn-gold w-full text-xs flex items-center justify-center gap-2">
-              Escolher Raça & Subraça Manualmente <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
-        {/* ── STEP 1: RACES & SUBRACES ── */}
-        {step === 1 && (
+        {/* ── STEP 0: RACES & SUBRACES ── */}
+        {step === getStepIndex("race") && (
           <div className="space-y-6 animate-slide-up">
-            <div className="border-b border-[#c9a84c]/20 pb-3">
+            <div className="border-b border-[#c9a84c]/20 pb-3 text-left">
               <h2 className="text-3xl font-heading font-black text-[#c9a84c] uppercase tracking-wider">Linhagem Ancestral (Raça)</h2>
               <p className="text-[#8a8a93] text-xs mt-1">Seu sangue dita seus atributos físicos primordiais e talentos inatos de subraça.</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-              {/* Left Main Races List */}
-              <div className="md:col-span-1 space-y-3 max-h-[80vh] overflow-y-auto custom-scrollbar pr-2">
-                <p className="text-[10px] font-heading font-bold text-primary/70 uppercase tracking-widest">Raças Clássicas</p>
-                {RACES.map(race => (
-                  <div
-                    key={race.id}
-                    onClick={() => setSelectedRace(race)}
-                    className={`p-4 rounded-xl border transition-all cursor-pointer text-left ${
-                      selectedRace.id === race.id
-                        ? "bg-[#1a1025]/50 border-primary shadow-[0_0_20px_rgba(201,168,76,0.15)]"
-                        : "bg-[#0f0f18]/60 border-zinc-800 hover:border-zinc-700"
-                    }`}
-                  >
-                    <span className="font-heading font-bold text-sm text-[#e8dfc0] uppercase tracking-wide">{race.name}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Right Selection details & Subraces (Premium BG3/Diablo-like layout) */}
-              <div className="md:col-span-2 bg-[#0f0f18]/85 border border-[#c9a84c]/20 rounded-3xl overflow-hidden flex flex-col h-full max-h-[50vh] md:max-h-[75vh] shadow-[0_15px_40px_rgba(0,0,0,0.8)] animate-in fade-in zoom-in-95 duration-200">
-                <div ref={raceDetailsScrollRef} className="flex-1 overflow-y-auto custom-scrollbar">
-                  
-                  <div className="p-6 sm:p-8 space-y-6">
-                    {/* Header with Portrait and Title side-by-side */}
-                    <div className="flex flex-col sm:flex-row items-start gap-6">
-                      <div className="w-32 h-32 sm:w-48 sm:h-48 rounded-2xl overflow-hidden shrink-0 border-2 border-[#c9a84c]/20 shadow-[0_0_20px_rgba(0,0,0,0.8)] relative group">
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent z-10" />
-                        <img 
-                          src={getRaceClassImage(selectedRace.name, selectedClass?.name)} 
-                          alt={selectedRace.name} 
-                          className="w-full h-full object-cover object-center scale-105 group-hover:scale-100 transition-transform duration-700 ease-out" 
-                        />
-                      </div>
-                      
-                      <div className="space-y-4">
-                        <div className="space-y-1">
-                          <span className="text-[10px] uppercase tracking-widest text-[#c9a84c] font-heading font-bold">Linhagem Ancestral</span>
-                          <h3 className="text-3xl sm:text-4xl font-heading font-black text-white uppercase tracking-wider">{selectedRace.name}</h3>
-                        </div>
-
-                        {/* Lore description moved up next to the image */}
-                        <p className="text-xs text-[#8a8a93] font-serif leading-relaxed">
-                          {RACE_DETAILS_ENRICHMENT[selectedRace.name]?.lore || selectedRace.desc}
-                        </p>
-                      </div>
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(250px,0.8fr)_minmax(0,2.2fr)] gap-5 items-start md:h-[clamp(560px,68vh,760px)]">
+              <aside className="rounded-2xl border border-white/10 bg-[#0b0d14]/90 overflow-hidden md:h-full md:flex md:flex-col shadow-[0_15px_40px_rgba(0,0,0,0.45)]">
+                <div className="p-3.5 border-b border-white/10 bg-black/30 space-y-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[10px] font-heading font-bold text-primary uppercase tracking-[0.16em] text-left">Povos disponíveis</p>
+                      <p className="text-[10px] text-[#8a8a93] mt-0.5">{RACES.length} linhagens para explorar</p>
                     </div>
-
-                    {/* Quote (if any) */}
-                    {RACE_DETAILS_ENRICHMENT[selectedRace.name]?.quote && (
-                      <div className="pl-4 border-l-2 border-[#c9a84c] py-1 bg-white/[0.01] rounded-r-md mt-4">
-                        <p className="text-xs text-[#e8dfc0] italic font-serif leading-relaxed">
-                          {RACE_DETAILS_ENRICHMENT[selectedRace.name].quote}
-                        </p>
-                      </div>
+                    <span className="text-[10px] text-[#e8dfc0] bg-white/5 border border-white/10 rounded-full px-2.5 py-1">
+                      {filteredRaces.length}
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <label htmlFor="race-search" className="sr-only">Buscar raça</label>
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#8a8a93] pointer-events-none" />
+                    <Input
+                      id="race-search"
+                      value={raceQuery}
+                      onChange={(event) => setRaceQuery(event.target.value)}
+                      placeholder="Buscar por nome ou descrição"
+                      className="h-10 pl-9 pr-9 bg-[#07070b]/80 border-white/10 text-xs placeholder:text-[#686873] focus-visible:ring-primary"
+                    />
+                    {raceQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setRaceQuery("")}
+                        aria-label="Limpar busca de raça"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#8a8a93] hover:text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     )}
-
-                    {/* Racial Traits */}
-                    {RACE_DETAILS_ENRICHMENT[selectedRace.name]?.traits && (
-                      <div className="space-y-3">
-                        <p className="text-[10px] font-heading font-bold text-[#c9a84c] uppercase tracking-widest">Habilidades Raciais Inatas</p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          {RACE_DETAILS_ENRICHMENT[selectedRace.name].traits.map((trait, idx) => (
-                            <div key={idx} className="bg-black/40 border border-white/5 p-3 rounded-xl space-y-1 hover:border-primary/20 transition-colors">
-                              <span className="font-heading font-bold text-xs text-[#e8dfc0] uppercase">{trait.name}</span>
-                              <p className="text-[10px] text-[#8a8a93] leading-relaxed">{trait.desc}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Subraces options */}
-                    {SUBRACES[selectedRace.name] ? (
-                      <div className="space-y-4 pt-2">
-                        <p className="text-[10px] font-heading font-bold text-[#c9a84c] uppercase tracking-widest">Subraças & Bônus de Atributo</p>
-                        <div className="grid grid-cols-1 gap-3">
-                          {SUBRACES[selectedRace.name].map((sub: any) => {
-                            const isSubSelected = selectedSubrace?.id === sub.id;
-                            return (
-                              <div
-                                key={sub.id}
-                                onClick={() => setSelectedSubrace(sub)}
-                                className={`p-4 rounded-xl border text-left cursor-pointer transition-all ${
-                                  isSubSelected
-                                    ? "bg-[#1a1025]/50 border-primary shadow-[0_0_20px_rgba(201,168,76,0.15)]"
-                                    : "bg-[#07070b]/60 border-zinc-900 hover:border-zinc-800"
-                                }`}
-                              >
-                                <div className="flex justify-between items-center flex-wrap gap-2">
-                                  <span className="font-heading text-xs font-bold text-white uppercase">{sub.name}</span>
-                                  <div className="flex gap-1.5 flex-wrap">
-                                    {Object.entries(sub.bonus || {}).map(([stat, val]: any) => (
-                                      <span key={stat} className="bg-primary/10 border border-primary/20 text-primary font-bold text-[9px] px-1.5 py-0.5 rounded">
-                                        {stat} +{val}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
-                                <p className="text-[10px] text-[#8a8a93] italic mt-1.5 font-serif leading-relaxed">"{sub.desc}"</p>
-                                <div className="flex flex-wrap gap-1.5 mt-3">
-                                  {sub.traits.map((t: any, idx: number) => (
-                                    <span key={idx} className="bg-zinc-800/80 text-[#e8dfc0] text-[9px] px-2 py-0.5 rounded border border-white/5 font-medium">
-                                      ✦ {t}
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="bg-[#07070b] p-4 rounded-xl text-center border border-zinc-900">
-                        <p className="text-xs text-[#8a8a93] font-serif">Esta linhagem não possui divisões em subraças.</p>
-                      </div>
-                    )}
-
                   </div>
                 </div>
 
-                {/* Sticky Action Footer */}
-                <div className="p-4 bg-black/60 border-t border-white/5 flex justify-end shrink-0">
-                  <Button onClick={() => setStep(2)} className="btn-gold text-xs px-6 py-5 rounded-xl font-bold flex items-center gap-1.5">
+                <div className="space-y-1.5 p-2.5 md:flex-1 md:min-h-0 md:overflow-y-auto custom-scrollbar" role="listbox" aria-label="Raças disponíveis">
+                  {filteredRaces.map(race => (
+                    <button
+                      type="button"
+                      role="option"
+                      key={race.id}
+                      onClick={() => {
+                        setSelectedRace(race);
+                        setActiveMobileDetail("race");
+                      }}
+                      aria-selected={selectedRace.id === race.id}
+                      className={`w-full min-h-12 px-3 py-2.5 rounded-xl border transition-all cursor-pointer text-left flex gap-3 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                        selectedRace.id === race.id
+                          ? "bg-gradient-to-r from-[#261735] to-[#171420] border-primary/80 shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+                          : "bg-white/[0.025] border-white/[0.07] hover:bg-white/[0.055] hover:border-white/15"
+                      }`}
+                    >
+                      <span className={`w-8 h-8 rounded-lg shrink-0 flex items-center justify-center text-[10px] font-black tracking-wider border ${
+                        selectedRace.id === race.id
+                          ? "bg-primary/15 border-primary/30"
+                          : "bg-black/30 border-white/5"
+                      }`}>
+                        {normalizeString(race.name).slice(0, 2).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="font-heading font-bold text-xs text-[#f0e8cf] uppercase tracking-wide block truncate">{race.name}</span>
+                        <span className="text-[9px] text-[#777784] block truncate mt-0.5">{race.desc}</span>
+                      </span>
+                      {selectedRace.id === race.id ? (
+                        <Check className="w-4 h-4 text-primary shrink-0" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 text-[#686873] shrink-0" />
+                      )}
+                    </button>
+                  ))}
+                  {filteredRaces.length === 0 && (
+                    <div className="py-12 px-4 text-center">
+                      <Search className="w-5 h-5 text-[#686873] mx-auto mb-2" />
+                      <p className="text-xs text-[#a0a0aa]">Nenhuma raça encontrada.</p>
+                      <button type="button" onClick={() => setRaceQuery("")} className="text-[10px] text-primary mt-2 hover:text-white">
+                        Limpar busca
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </aside>
+
+              {/* Right Selection details & Subraces (desktop only) */}
+              <section aria-label={`Detalhes de ${selectedRace.name}`} className="hidden md:flex h-full min-h-0 bg-[#0f0f18]/92 border border-[#c9a84c]/20 rounded-2xl overflow-hidden flex-col shadow-[0_15px_40px_rgba(0,0,0,0.65)] animate-in fade-in zoom-in-95 duration-200">
+                <div ref={raceDetailsScrollRef} className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+                  {renderRaceDetailsContent()}
+                </div>
+                <div className="p-3.5 bg-[#09090e]/95 border-t border-white/10 flex items-center justify-between gap-4 shrink-0">
+                  <div className="min-w-0">
+                    <span className="text-[9px] text-[#777784] uppercase tracking-widest block">Selecionado</span>
+                    <span className="text-xs text-[#e8dfc0] font-bold truncate block">
+                      {selectedRace.name}{selectedSubrace?.name ? ` · ${selectedSubrace.name}` : ""}
+                    </span>
+                  </div>
+                  <Button onClick={() => setStep(getStepIndex("class"))} className="btn-gold text-xs px-6 py-5 rounded-xl font-bold flex items-center gap-1.5">
                     Prosseguir para Classe <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
-              </div>
+              </section>
             </div>
           </div>
         )}
 
-        {/* ── STEP 2: CLASSES & SUBCLASSES ── */}
-        {step === 2 && (
+        {/* ── STEP 1: CLASSES & SUBCLASSES ── */}
+        {step === getStepIndex("class") && (
           <div className="space-y-6 animate-slide-up">
-            <div className="border-b border-[#c9a84c]/20 pb-3">
+            <div className="border-b border-[#c9a84c]/20 pb-3 text-left">
               <h2 className="text-3xl font-heading font-black text-[#c9a84c] uppercase tracking-wider">Caminho do Herói (Classe)</h2>
-              <p className="text-[#8a8a93] text-xs mt-1">Sua classe dita seu estilo de combate, magias e a subclasse determina sua especialidade.</p>
+              <p className="text-[#8a8a93] text-xs mt-1">Sua classe dita seu estilo de combate, magias e atributos principais.</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(250px,0.8fr)_minmax(0,2.2fr)] gap-5 items-start md:h-[clamp(560px,68vh,760px)]">
               {/* Classes list */}
-              <div className="md:col-span-1 space-y-3 h-96 overflow-y-auto pr-1">
-                <p className="text-[10px] font-heading font-bold text-primary/70 uppercase tracking-widest sticky top-0 bg-[#07070b] py-1 z-10">Classes Principais</p>
+              <div className="space-y-2 md:h-full md:min-h-0 md:overflow-y-auto custom-scrollbar rounded-2xl border border-white/10 bg-[#0b0d14]/90 p-2.5 shadow-[0_15px_40px_rgba(0,0,0,0.45)]">
+                <div className="sticky top-0 z-10 bg-[#0b0d14]/95 backdrop-blur-md px-1 py-2 border-b border-white/10 mb-2">
+                  <p className="text-[10px] font-heading font-bold text-primary uppercase tracking-[0.16em] text-left">Classes principais</p>
+                  <p className="text-[10px] text-[#777784] mt-0.5">Escolha seu papel no grupo</p>
+                </div>
                 {classes.map(cls => (
-                  <div
+                  <button
+                    type="button"
                     key={cls.id}
-                    onClick={() => setSelectedClass(cls)}
-                    className={`p-4 rounded-xl border transition-all cursor-pointer text-left ${
+                    onClick={() => {
+                      setSelectedClass(cls);
+                      setActiveMobileDetail("class");
+                    }}
+                    aria-pressed={selectedClass?.id === cls.id}
+                    className={`w-full min-h-12 px-3 py-2.5 rounded-xl border transition-all cursor-pointer text-left flex justify-between items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       selectedClass?.id === cls.id
-                        ? "bg-[#1a1025]/50 border-primary shadow-[0_0_20px_rgba(201,168,76,0.15)]"
-                        : "bg-[#0f0f18]/60 border-zinc-800 hover:border-zinc-700"
+                        ? "bg-gradient-to-r from-[#261735] to-[#171420] border-primary/80 shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+                        : "bg-white/[0.025] border-white/[0.07] hover:bg-white/[0.055] hover:border-white/15"
                     }`}
                   >
                     <span className="font-heading font-bold text-sm text-[#e8dfc0] uppercase tracking-wide">{cls.name}</span>
-                  </div>
+                    <ChevronRight className="w-4 h-4 text-primary md:hidden" />
+                  </button>
                 ))}
               </div>
 
-              {/* Subclass/Class details (Premium BG3/Diablo-like layout) */}
-              <div className="md:col-span-2 bg-[#0f0f18]/85 border border-[#c9a84c]/20 rounded-3xl overflow-hidden flex flex-col h-full max-h-[50vh] md:max-h-[75vh] shadow-[0_15px_40px_rgba(0,0,0,0.8)] animate-in fade-in zoom-in-95 duration-200">
-                {selectedClass && (
-                  <div ref={classDetailsScrollRef} className="flex-1 overflow-y-auto custom-scrollbar">
-                    
-                    {/* Class Details & Spec block */}
-                    <div className="p-6 sm:p-8 space-y-6">
-                      <div className="flex flex-col sm:flex-row items-start gap-6">
-                        <div className="w-32 h-32 sm:w-48 sm:h-48 rounded-2xl overflow-hidden shrink-0 border-2 border-[#c9a84c]/20 shadow-[0_0_20px_rgba(0,0,0,0.8)] relative group">
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent z-10" />
-                          <img 
-                            src={getClassPresetImage(selectedClass.name)} 
-                            alt={selectedClass.name} 
-                            className="w-full h-full object-cover object-center scale-105 group-hover:scale-100 transition-transform duration-700 ease-out" 
-                          />
-                        </div>
-
-                        <div className="space-y-4">
-                          <div className="space-y-1">
-                            <span className="text-[10px] uppercase tracking-widest text-[#c9a84c] font-heading font-bold">Caminho & Vocação</span>
-                            <h3 className="text-3xl sm:text-4xl font-heading font-black text-white uppercase tracking-wider">{selectedClass.name}</h3>
-                          </div>
-
-                          {/* Class Stats metadata badges */}
-                          <div className="flex flex-wrap gap-2">
-                            <span className="text-[9px] bg-primary/10 border border-primary/20 text-primary px-2.5 py-1 rounded-lg font-bold">
-                              Dado de Vida: {selectedClass.hitDie}
-                            </span>
-                            <span className="text-[9px] bg-[#1a1025] border border-purple-900/30 text-purple-300 px-2.5 py-1 rounded-lg font-bold">
-                              Atributo Principal: {selectedClass.primaryStat}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Class Lore */}
-                      <div className="pl-4 border-l-2 border-[#c9a84c] py-1 bg-white/[0.01] rounded-r-md mt-4">
-                        <p className="text-xs text-[#8a8a93] font-serif leading-relaxed">
-                          {selectedClass.desc}
-                        </p>
-                      </div>
-
-                      {/* Subclasses (archetypes) list */}
-                      {SUBCLASSES[selectedClass.name] && (
-                        <div className="space-y-4 pt-2">
-                          <p className="text-[10px] font-heading font-bold text-[#c9a84c] uppercase tracking-widest">Especializações (Subclasse)</p>
-                          <div className="grid grid-cols-1 gap-3">
-                            {SUBCLASSES[selectedClass.name].map((sub: any) => {
-                              const isSubSelected = selectedSubclass?.name === sub.name;
-                              return (
-                                <div
-                                  key={sub.name}
-                                  onClick={() => setSelectedSubclass(sub)}
-                                  className={`p-4 rounded-xl border text-left cursor-pointer transition-all ${
-                                    isSubSelected
-                                      ? "bg-[#1a1025]/50 border-primary shadow-[0_0_20px_rgba(201,168,76,0.15)]"
-                                      : "bg-[#07070b]/60 border-zinc-900 hover:border-zinc-800"
-                                  }`}
-                                >
-                                  <span className="font-heading text-xs font-bold text-white uppercase">{sub.name}</span>
-                                  <p className="text-[10px] text-[#8a8a93] font-serif mt-1.5 leading-relaxed">"{sub.desc}"</p>
-                                  <div className="flex flex-wrap gap-1.5 mt-3">
-                                    {sub.traits.map((t: any, idx: number) => (
-                                      <span key={idx} className="bg-zinc-800/80 text-[#e8dfc0] text-[9px] px-2 py-0.5 rounded border border-white/5 font-medium">
-                                        ✦ {t}
-                                      </span>
-                                    ))}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
+              {/* Subclass/Class details (desktop only) */}
+              <div className="hidden md:flex h-full min-h-0 bg-[#0f0f18]/92 border border-[#c9a84c]/20 rounded-2xl overflow-hidden flex-col shadow-[0_15px_40px_rgba(0,0,0,0.65)] animate-in fade-in zoom-in-95 duration-200">
+                <div ref={classDetailsScrollRef} className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+                  {renderClassDetailsContent()}
+                </div>
 
                 {/* Sticky Action Footer */}
                 <div className="p-4 bg-black/60 border-t border-white/5 flex justify-between items-center shrink-0">
-                  <button onClick={() => setStep(1)} className="text-xs text-[#8a8a93] hover:text-white transition-colors">
+                  <button onClick={() => setStep(getStepIndex("race"))} className="text-xs text-[#8a8a93] hover:text-white transition-colors">
                     Voltar
                   </button>
-                  <Button onClick={() => setStep(3)} className="btn-gold text-xs px-6 py-5 rounded-xl font-bold flex items-center gap-1.5">
+                  <Button onClick={() => setStep(getStepIndex("background"))} className="btn-gold text-xs px-6 py-5 rounded-xl font-bold flex items-center gap-1.5">
                     Escolher Antecedente <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
@@ -998,171 +2166,51 @@ export default function CharacterWizard() {
           </div>
         )}
 
-        {/* ── STEP 3: BACKGROUNDS ── */}
-        {step === 3 && (
+        {/* ── STEP 2: BACKGROUNDS ── */}
+        {step === getStepIndex("background") && (
           <div className="space-y-6 animate-slide-up">
-            <div className="border-b border-[#c9a84c]/20 pb-3">
+            <div className="border-b border-[#c9a84c]/20 pb-3 text-left">
               <h2 className="text-3xl font-heading font-black text-[#c9a84c] uppercase tracking-wider">Origem Pessoal (Antecedente)</h2>
               <p className="text-[#8a8a93] text-xs mt-1">Sua história antes de se tornar um aventureiro dita suas perícias fundamentais.</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="md:col-span-1 space-y-3 max-h-[80vh] overflow-y-auto custom-scrollbar pr-2">
+            <div className="grid grid-cols-1 md:grid-cols-[minmax(250px,0.8fr)_minmax(0,2.2fr)] gap-5 items-start md:h-[clamp(560px,68vh,760px)]">
+              <div className="space-y-2 md:h-full md:min-h-0 md:overflow-y-auto custom-scrollbar rounded-2xl border border-white/10 bg-[#0b0d14]/90 p-2.5 shadow-[0_15px_40px_rgba(0,0,0,0.45)]">
+                <div className="sticky top-0 z-10 bg-[#0b0d14]/95 backdrop-blur-md px-1 py-2 border-b border-white/10 mb-2">
+                  <p className="text-[10px] font-heading font-bold text-primary uppercase tracking-[0.16em] text-left">Antecedentes</p>
+                  <p className="text-[10px] text-[#777784] mt-0.5">Defina sua vida antes da aventura</p>
+                </div>
                 {BACKGROUNDS.map(bg => (
-                  <div
+                  <button
+                    type="button"
                     key={bg.id}
-                    onClick={() => setSelectedBackground(bg)}
-                    className={`p-4 rounded-xl border transition-all cursor-pointer text-left ${
+                    onClick={() => {
+                      setSelectedBackground(bg);
+                      setActiveMobileDetail("background");
+                    }}
+                    aria-pressed={selectedBackground.id === bg.id}
+                    className={`w-full min-h-12 px-3 py-2.5 rounded-xl border transition-all cursor-pointer text-left flex justify-between items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       selectedBackground.id === bg.id
-                        ? "bg-[#1a1025]/50 border-primary shadow-[0_0_20px_rgba(201,168,76,0.15)]"
-                        : "bg-[#0f0f18]/60 border-zinc-800 hover:border-zinc-700"
+                        ? "bg-gradient-to-r from-[#261735] to-[#171420] border-primary/80 shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+                        : "bg-white/[0.025] border-white/[0.07] hover:bg-white/[0.055] hover:border-white/15"
                     }`}
                   >
                     <span className="font-heading font-bold text-sm text-[#e8dfc0] uppercase tracking-wide">{bg.name}</span>
-                  </div>
+                    <ChevronRight className="w-4 h-4 text-primary md:hidden" />
+                  </button>
                 ))}
               </div>
 
-              <div className="md:col-span-2 bg-[#0f0f18]/80 border border-primary/20 rounded-2xl p-6 space-y-6 max-h-[80vh] overflow-y-auto custom-scrollbar">
-                <div>
-                  <h3 className="text-2xl font-heading font-black text-white uppercase">{selectedBackground.name}</h3>
-                  <div className="flex gap-2 items-start mt-2 border-l-2 border-[#c9a84c] pl-3 py-1 bg-white/[0.02] rounded-r">
-                    <Quote className="w-4 h-4 text-[#c9a84c] shrink-0 mt-0.5" />
-                    <p className="text-xs text-[#c9a84c] italic font-serif leading-relaxed">"{selectedBackground.quote}"</p>
-                  </div>
-                  <p className="text-xs text-[#8a8a93] mt-4 font-serif leading-relaxed">{selectedBackground.desc}</p>
+              {/* Background details (desktop only) */}
+              <div className="hidden md:flex h-full min-h-0 bg-[#0f0f18]/92 border border-[#c9a84c]/20 rounded-2xl overflow-hidden flex-col shadow-[0_15px_40px_rgba(0,0,0,0.65)] animate-in fade-in zoom-in-95 duration-200">
+                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+                  {renderBackgroundDetailsContent()}
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Skills */}
-                  <div className="space-y-2 bg-black/40 p-4 rounded-xl border border-white/5">
-                    <div className="flex items-center gap-2">
-                      <Swords className="w-4 h-4 text-primary" />
-                      <p className="text-[10px] font-heading font-bold text-primary/80 uppercase tracking-widest">Perícias</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2 mt-2">
-                      {selectedBackground.skills.map((skill: string) => (
-                        <span key={skill} className="bg-primary/15 border border-primary/30 text-primary font-bold text-[10px] px-2 py-1 rounded-md">
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Languages */}
-                  {selectedBackground.languages && (
-                    <div className="space-y-2 bg-black/40 p-4 rounded-xl border border-white/5">
-                      <div className="flex items-center gap-2">
-                        <Globe className="w-4 h-4 text-blue-400" />
-                        <p className="text-[10px] font-heading font-bold text-blue-400/80 uppercase tracking-widest">Idiomas</p>
-                      </div>
-                      <ul className="list-disc pl-4 text-[10px] text-gray-300 space-y-1">
-                        {selectedBackground.languages.map((lang: string, i: number) => <li key={i}>{lang}</li>)}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Tools */}
-                  {selectedBackground.tools && (
-                    <div className="space-y-2 bg-black/40 p-4 rounded-xl border border-white/5">
-                      <div className="flex items-center gap-2">
-                        <Wrench className="w-4 h-4 text-orange-400" />
-                        <p className="text-[10px] font-heading font-bold text-orange-400/80 uppercase tracking-widest">Ferramentas</p>
-                      </div>
-                      <ul className="list-disc pl-4 text-[10px] text-gray-300 space-y-1">
-                        {selectedBackground.tools.map((tool: string, i: number) => <li key={i}>{tool}</li>)}
-                      </ul>
-                    </div>
-                  )}
-
-                  {/* Vehicles */}
-                  {selectedBackground.vehicles && (
-                    <div className="space-y-2 bg-black/40 p-4 rounded-xl border border-white/5">
-                      <div className="flex items-center gap-2">
-                        <Ship className="w-4 h-4 text-cyan-400" />
-                        <p className="text-[10px] font-heading font-bold text-cyan-400/80 uppercase tracking-widest">Veículos</p>
-                      </div>
-                      <ul className="list-disc pl-4 text-[10px] text-gray-300 space-y-1">
-                        {selectedBackground.vehicles.map((v: string, i: number) => <li key={i}>{v}</li>)}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-
-                {/* Equipment with Icons */}
-                <div className="space-y-3 bg-black/40 p-4 rounded-xl border border-white/5">
-                  <div className="flex items-center gap-2">
-                    <Backpack className="w-4 h-4 text-green-400" />
-                    <p className="text-[10px] font-heading font-bold text-green-400/80 uppercase tracking-widest">Equipamento Inicial</p>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
-                    {selectedBackground.equipment.map((eq: string, i: number) => {
-                      const iconPath = getBackgroundEquipIcon(eq);
-                      return (
-                        <div key={i} className="flex items-center gap-2.5 bg-green-900/10 border border-green-500/20 text-green-300 text-[10px] px-3 py-2 rounded-lg hover:bg-green-900/20 transition-colors">
-                          {iconPath ? (
-                            <div className="relative w-8 h-10 shrink-0">
-                              <NextImage src={iconPath} alt={eq} fill className="object-contain drop-shadow-[0_0_3px_rgba(110,184,103,0.4)]" sizes="32px" />
-                            </div>
-                          ) : (
-                            <Backpack className="w-4 h-4 text-green-500/60 shrink-0" />
-                          )}
-                          <span className="font-medium leading-tight">{eq}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* D&D Equipment Catalog - Armors, Shields, Weapons */}
-                <div className="space-y-3 bg-gradient-to-br from-[#0f0f18] to-black/40 p-4 rounded-xl border border-[#c9a84c]/15">
-                  <div className="flex items-center gap-2">
-                    <Sword className="w-4 h-4 text-[#c9a84c]" />
-                    <p className="text-[10px] font-heading font-bold text-[#c9a84c]/80 uppercase tracking-widest">Catálogo de Equipamentos D&D</p>
-                  </div>
-                  <p className="text-[9px] text-gray-500 -mt-1">Referência visual de armaduras, escudos e armas disponíveis no jogo.</p>
-
-                  {/* Category tabs */}
-                  {(() => {
-                    const grouped = groupByCategory(DND_EQUIPMENT_CATALOG);
-                    const categoryOrder = ["armadura_leve", "armadura_media", "armadura_pesada", "escudo", "arma_simples_corpo", "arma_simples_distancia", "arma_marcial_corpo", "arma_marcial_distancia", "arma_especial"];
-                    return (
-                      <div className="space-y-3 max-h-[360px] overflow-y-auto custom-scrollbar pr-1">
-                        {categoryOrder.map(cat => {
-                          const items = grouped[cat];
-                          if (!items || items.length === 0) return null;
-                          const meta = CATEGORY_META[cat];
-                          return (
-                            <div key={cat} className={`space-y-2 ${meta.bgClass} border ${meta.borderClass} rounded-lg p-2.5`}>
-                              <p className={`text-[8px] font-heading font-bold ${meta.colorClass} uppercase tracking-widest`}>
-                                {meta.label}
-                              </p>
-                              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-1">
-                                {items.map(item => (
-                                  <EquipmentCard key={item.id} item={item} size="sm" />
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                {/* Feature */}
-                <div className="space-y-2 bg-gradient-to-br from-yellow-900/20 to-black/40 p-4 rounded-xl border border-yellow-500/20">
-                  <div className="flex items-center gap-2">
-                    <Star className="w-4 h-4 text-yellow-500" />
-                    <p className="text-[10px] font-heading font-bold text-yellow-500/80 uppercase tracking-widest">Habilidade: {selectedBackground.featureName}</p>
-                  </div>
-                  <p className="text-xs text-gray-300 font-serif leading-relaxed mt-1">{selectedBackground.featureDesc}</p>
-                </div>
-
-                <div className="flex justify-between items-center pt-4 border-t border-white/5">
-                  <button onClick={() => setStep(2)} className="text-xs text-[#8a8a93] hover:text-white transition-colors">Voltar</button>
-                  <Button onClick={() => setStep(4)} className="btn-gold text-xs">
-                    Ajustar Atributos
+                {/* Sticky Action Footer */}
+                <div className="p-4 bg-black/60 border-t border-white/5 flex justify-between items-center shrink-0">
+                  <button onClick={() => setStep(getStepIndex("class"))} className="text-xs text-[#8a8a93] hover:text-white transition-colors">Voltar</button>
+                  <Button onClick={() => setStep(getStepIndex("stats"))} className="btn-gold text-xs px-6 py-5 rounded-xl font-bold flex items-center gap-1.5">
+                    Ajustar Atributos <ChevronRight className="w-4 h-4" />
                   </Button>
                 </div>
               </div>
@@ -1170,8 +2218,8 @@ export default function CharacterWizard() {
           </div>
         )}
 
-        {/* ── STEP 4: ABILITY SCORES (POINT BUY & ALTERNATIVES) ── */}
-        {step === 4 && (() => {
+        {/* ── STEP 3: ABILITY SCORES (POINT BUY & ALTERNATIVES) ── */}
+        {step === getStepIndex("stats") && (() => {
           // Math & Projections variables
           const conScoreVal = getFinalStat("CON");
           const conModVal = Math.floor((conScoreVal - 10) / 2);
@@ -1193,23 +2241,40 @@ export default function CharacterWizard() {
             hpTotal += 1;
           }
 
-          // CA (Armor Class)
-          let caTotal = 10 + desModVal;
-          let caExplanation = "10 + Mod. Destreza";
-          if (selectedClass?.name === "Bárbaro") {
-            caTotal = 10 + desModVal + conModVal;
+          // CA (Armor Class) - Calculado seguindo as mesmas regras e inventário dinâmicos
+          const finalStatsObj = {
+            FOR: forScoreVal,
+            DES: desScoreVal,
+            CON: conScoreVal,
+            INT: intScoreVal,
+            SAB: sabScoreVal,
+            CAR: carScoreVal
+          };
+          const dummyCharacter = {
+            race: `${selectedRace.name} (${selectedSubrace?.name || "Padrão"})`,
+            char_class: selectedClass?.name || "Guerreiro",
+            stats: finalStatsObj
+          };
+          const dummyInventory = [
+            ...selectedBackground.equipment.map((item: string) => ({ name: item, type: "Equipamento/Antecedente" })),
+            ...getClassStarterKit(selectedClass?.name || "Guerreiro")
+          ];
+          const caTotal = calculateArmorClass(dummyCharacter, dummyInventory);
+
+          let caExplanation = "Cálculo Dinâmico (Kit Inicial)";
+          if (selectedRace?.name === "Tortle") {
+            caExplanation = "Casca Natural Tortle (Fixo 17 + Escudo se equipado)";
+          } else if (selectedRace?.name === "Loxodon") {
+            caExplanation = "Armadura Natural Loxodon (12 + CON)";
+          } else if (selectedRace?.name === "Thri-kreen") {
+            caExplanation = "Carapaça Camaleônica Thri-kreen (13 + DES)";
+          } else if (selectedClass?.name === "Bárbaro") {
             caExplanation = "Defesa Sem Armadura: 10 + DES + CON";
           } else if (selectedClass?.name === "Monge") {
-            caTotal = 10 + desModVal + sabModVal;
             caExplanation = "Defesa Sem Armadura: 10 + DES + SAB";
-          }
-          if (selectedRace?.name === "Tortle") {
-            caTotal = 17;
-            caExplanation = "Casca Natural Tortle (Fixo 17)";
-          }
-          if (selectedRace?.name === "Warforged" || selectedSubrace?.id === "warforged_padrao") {
-            caTotal += 1;
-            caExplanation += " + 1 (Proteção Integrada)";
+          } else if (dummyInventory.some(i => i.type === "Armadura" && i.equipped)) {
+            const eqArm = dummyInventory.find(i => i.type === "Armadura" && i.equipped);
+            caExplanation = `Armadura Equipada: ${eqArm?.name}`;
           }
 
           // Spellcasting properties
@@ -1229,7 +2294,7 @@ export default function CharacterWizard() {
 
           return (
             <div className="space-y-6 animate-slide-up">
-              <div className="border-b border-[#c9a84c]/20 pb-3 flex flex-col sm:flex-row justify-between sm:items-end gap-3">
+              <div className="border-b border-[#c9a84c]/20 pb-3 flex flex-col sm:flex-row justify-between sm:items-end gap-3 text-left">
                 <div>
                   <h2 className="text-3xl font-heading font-black text-[#c9a84c] uppercase tracking-wider">Atributos e Poder</h2>
                   <p className="text-[#8a8a93] text-xs mt-1">Determine a capacidade bruta física e mental do seu herói.</p>
@@ -1253,7 +2318,7 @@ export default function CharacterWizard() {
                   <button
                     key={m.id}
                     onClick={() => handleMethodChange(m.id as any)}
-                    className={`flex-1 min-w-[110px] py-2 px-3 rounded-lg text-[10px] font-bold font-heading uppercase transition-all ${
+                    className={`flex-1 min-w-[110px] py-2 px-3 rounded-lg text-[10px] font-bold font-heading uppercase transition-all cursor-pointer ${
                       genMethod === m.id 
                         ? "bg-primary text-black shadow-lg shadow-primary/20" 
                         : "text-gray-400 hover:text-white"
@@ -1264,6 +2329,24 @@ export default function CharacterWizard() {
                 ))}
               </div>
 
+              {/* Mobile Compact Combat Projections */}
+              <div className="flex md:hidden items-center justify-around p-3 bg-[#0f0f18]/90 border border-primary/20 rounded-xl text-center text-xs font-heading font-black uppercase text-white tracking-wide">
+                <div>
+                  <span className="text-[9px] text-[#8a8a93] font-sans font-bold block leading-none mb-1">HP Máximo</span>
+                  <span className="text-emerald-400">{hpTotal}</span>
+                </div>
+                <div className="w-px h-6 bg-white/10" />
+                <div>
+                  <span className="text-[9px] text-[#8a8a93] font-sans font-bold block leading-none mb-1">Classe Armadura</span>
+                  <span className="text-sky-400">{caTotal}</span>
+                </div>
+                <div className="w-px h-6 bg-white/10" />
+                <div>
+                  <span className="text-[9px] text-[#8a8a93] font-sans font-bold block leading-none mb-1">Iniciativa</span>
+                  <span className="text-yellow-500">{desModVal >= 0 ? `+${desModVal}` : desModVal}</span>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 
                 {/* Left Method Control Panel */}
@@ -1271,15 +2354,15 @@ export default function CharacterWizard() {
                   
                   {/* Standard Array Description */}
                   {genMethod === "standard_array" && (
-                    <div className="p-3 bg-primary/5 border border-primary/10 rounded-xl text-[10px] text-[#8a8a93] leading-relaxed">
+                    <div className="p-3 bg-primary/5 border border-primary/10 rounded-xl text-[10px] text-[#8a8a93] leading-relaxed text-left">
                       Distribua os valores pré-definidos: <strong className="text-white">15, 14, 13, 12, 10, 8</strong> entre seus atributos. Selecionar um valor que já está em uso irá trocá-los de posição automaticamente.
                     </div>
                   )}
 
                   {/* Dice Rolling Panel */}
                   {genMethod === "dice_rolling" && (
-                    <div className="p-4 bg-[#1a1025]/30 border border-purple-900/30 rounded-xl space-y-3">
-                      <div className="flex justify-between items-center">
+                    <div className="p-4 bg-[#1a1025]/30 border border-purple-900/30 rounded-xl space-y-3 text-left">
+                      <div className="flex justify-between items-center flex-wrap gap-2">
                         <div>
                           <p className="font-heading text-xs font-bold text-white uppercase">Sorte dos Dados (4d6 drop lowest)</p>
                           <p className="text-[9px] text-[#8a8a93]">Rola 4 dados de 6 faces, descartando o menor e somando os 3 maiores.</p>
@@ -1302,7 +2385,7 @@ export default function CharacterWizard() {
 
                   {/* AI Recommendation details */}
                   {genMethod === "ai_recommend" && (
-                    <div className="p-4 bg-purple-950/10 border border-purple-900/20 rounded-xl space-y-2">
+                    <div className="p-4 bg-purple-950/10 border border-purple-900/20 rounded-xl space-y-2 text-left">
                       <p className="font-heading text-xs font-bold text-[#e8dfc0] uppercase">Recomendação da IA para {selectedClass?.name}</p>
                       <p className="text-[10px] text-[#8a8a93] leading-relaxed">
                         Spread otimizado focado no atributo principal da sua vocação (<strong className="text-white">{selectedClass?.primaryStat}</strong>). O Mestre Conjurador definiu uma distribuição balanceada visando sobrevivência (CON) e o potencial máximo de ataque.
@@ -1313,16 +2396,23 @@ export default function CharacterWizard() {
                     </div>
                   )}
 
+                  {/* Flexible Racial Bonus Selection Box */}
+                  {renderFlexibleBonusSelectionBox()}
+
                   {/* Attributes Grid List */}
                   <div className="space-y-2">
                     {Object.keys(baseStats).map(stat => {
                       const finalScore = getFinalStat(stat);
                       const baseVal = baseStats[stat];
-                      const racialBonus = selectedSubrace?.bonus[stat] || 0;
+                      const racialBonus = finalScore - baseVal;
+                      
+                      const currentCost = POINT_BUY_COSTS[baseVal] || 0;
+                      const nextCost = POINT_BUY_COSTS[baseVal + 1] || 0;
+                      const costToIncrease = nextCost - currentCost;
                       
                       return (
                         <div key={stat} className="flex items-center justify-between p-3 rounded-xl border border-white/5 bg-[#07070b]/60 gap-3">
-                          <div className="w-28 shrink-0">
+                          <div className="w-28 shrink-0 text-left">
                             <span className="block text-xs font-bold text-white font-heading uppercase">{stat}</span>
                             <span className="text-[9px] text-[#8a8a93]">Base: {baseVal} {racialBonus > 0 && `(+${racialBonus} Raça)`}</span>
                           </div>
@@ -1339,19 +2429,23 @@ export default function CharacterWizard() {
                             {/* Point Buy Controls */}
                             {genMethod === "point_buy" && (
                               <div className="flex items-center gap-2.5">
-                                <span className="text-[9px] text-[#8a8a93] font-mono">Custo: {POINT_BUY_COSTS[baseVal]} pt</span>
+                                <span className="hidden sm:inline text-[9px] text-[#8a8a93] font-mono">Custo: {POINT_BUY_COSTS[baseVal]} pt</span>
                                 <button
+                                  type="button"
                                   disabled={baseVal <= 8}
                                   onClick={() => handleStatChange(stat, -1)}
-                                  className="w-7 h-7 rounded-lg bg-zinc-800 text-white font-bold hover:bg-zinc-700 disabled:opacity-30 flex items-center justify-center cursor-pointer text-sm"
+                                  aria-label={`Diminuir ${stat}`}
+                                  className="w-10 h-10 md:w-7 md:h-7 rounded-lg bg-zinc-800 text-white font-bold hover:bg-zinc-700 disabled:opacity-30 flex items-center justify-center cursor-pointer text-sm focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none"
                                 >
                                   -
                                 </button>
                                 <span className="font-heading font-black text-sm text-white w-5 text-center">{finalScore}</span>
                                 <button
-                                  disabled={baseVal >= 15 || pointsRemaining === 0}
+                                  type="button"
+                                  disabled={baseVal >= 15 || pointsRemaining < costToIncrease}
                                   onClick={() => handleStatChange(stat, 1)}
-                                  className="w-7 h-7 rounded-lg bg-zinc-800 text-white font-bold hover:bg-zinc-700 disabled:opacity-30 flex items-center justify-center cursor-pointer text-sm"
+                                  aria-label={`Aumentar ${stat}`}
+                                  className="w-10 h-10 md:w-7 md:h-7 rounded-lg bg-zinc-800 text-white font-bold hover:bg-zinc-700 disabled:opacity-30 flex items-center justify-center cursor-pointer text-sm focus-visible:ring-1 focus-visible:ring-primary focus-visible:outline-none"
                                 >
                                   +
                                 </button>
@@ -1404,11 +2498,11 @@ export default function CharacterWizard() {
                 {/* Right Combat Projections Panel */}
                 <div className="md:col-span-1 space-y-4">
                   <div className="bg-[#0f0f18]/80 border border-primary/20 rounded-2xl p-5 space-y-4">
-                    <p className="text-[10px] font-heading font-bold text-[#c9a84c] uppercase tracking-widest border-b border-white/5 pb-2">Projeções de Combate</p>
+                    <p className="text-[10px] font-heading font-bold text-[#c9a84c] uppercase tracking-widest border-b border-white/5 pb-2 text-left">Projeções de Combate</p>
                     
                     <div className="space-y-3">
                       {/* HP */}
-                      <div className="flex justify-between items-center">
+                      <div className="flex justify-between items-center text-left">
                         <div>
                           <span className="text-[11px] text-[#8a8a93] block">Vida Máxima (HP)</span>
                           <span className="text-[8px] text-zinc-500 font-serif">Dado {selectedClass?.hitDie} + CON ({conModVal >= 0 ? `+${conModVal}` : conModVal})</span>
@@ -1417,7 +2511,7 @@ export default function CharacterWizard() {
                       </div>
 
                       {/* CA */}
-                      <div className="flex justify-between items-center pt-2 border-t border-white/5">
+                      <div className="flex justify-between items-center pt-2 border-t border-white/5 text-left">
                         <div>
                           <span className="text-[11px] text-[#8a8a93] block">Classe de Armadura (CA)</span>
                           <span className="text-[8px] text-zinc-500 font-serif">{caExplanation}</span>
@@ -1426,7 +2520,7 @@ export default function CharacterWizard() {
                       </div>
 
                       {/* Iniciativa */}
-                      <div className="flex justify-between items-center pt-2 border-t border-white/5">
+                      <div className="flex justify-between items-center pt-2 border-t border-white/5 text-left">
                         <div>
                           <span className="text-[11px] text-[#8a8a93] block">Iniciativa</span>
                           <span className="text-[8px] text-zinc-500 font-serif">Bônus de Destreza</span>
@@ -1437,7 +2531,7 @@ export default function CharacterWizard() {
                       </div>
 
                       {/* Melee & Ranged attack */}
-                      <div className="flex justify-between items-center pt-2 border-t border-white/5">
+                      <div className="flex justify-between items-center pt-2 border-t border-white/5 text-left">
                         <div>
                           <span className="text-[11px] text-[#8a8a93] block">Ataque Corpo a Corpo</span>
                           <span className="text-[8px] text-zinc-500 font-serif">Prof. (+2) + FOR ({forModVal >= 0 ? `+${forModVal}` : forModVal})</span>
@@ -1447,7 +2541,7 @@ export default function CharacterWizard() {
                         </span>
                       </div>
 
-                      <div className="flex justify-between items-center pt-2 border-t border-white/5">
+                      <div className="flex justify-between items-center pt-2 border-t border-white/5 text-left">
                         <div>
                           <span className="text-[11px] text-[#8a8a93] block">Ataque à Distância</span>
                           <span className="text-[8px] text-zinc-500 font-serif">Prof. (+2) + DES ({desModVal >= 0 ? `+${desModVal}` : desModVal})</span>
@@ -1460,14 +2554,14 @@ export default function CharacterWizard() {
                       {/* Spellcasting */}
                       {showSpellcasting ? (
                         <>
-                          <div className="flex justify-between items-center pt-2 border-t border-white/5">
+                          <div className="flex justify-between items-center pt-2 border-t border-white/5 text-left">
                             <div>
                               <span className="text-[11px] text-[#8a8a93] block">CD de Magia</span>
                               <span className="text-[8px] text-zinc-500 font-serif">8 + Prof (+2) + {spellClassAbility} ({spellcastingMod >= 0 ? `+${spellcastingMod}` : spellcastingMod})</span>
                             </div>
                             <span className="font-heading font-black text-base text-purple-400">{spellSaveDC}</span>
                           </div>
-                          <div className="flex justify-between items-center pt-2 border-t border-white/5">
+                          <div className="flex justify-between items-center pt-2 border-t border-white/5 text-left">
                             <div>
                               <span className="text-[11px] text-[#8a8a93] block">Bônus de Ataque Mágico</span>
                               <span className="text-[8px] text-zinc-500 font-serif">Prof. (+2) + {spellClassAbility} ({spellcastingMod >= 0 ? `+${spellcastingMod}` : spellcastingMod})</span>
@@ -1483,30 +2577,30 @@ export default function CharacterWizard() {
                       )}
 
                     </div>
+
+                    <div className="flex justify-between items-center pt-2">
+                      <button onClick={() => setStep(getStepIndex("background"))} className="text-xs text-[#8a8a93] hover:text-white transition-colors">Voltar</button>
+                      <Button onClick={() => {
+                        if (genMethod === "point_buy" && !validatePointBuy(baseStats)) {
+          setError("Todos os atributos base devem ficar entre 8 e 15 e gastar exatamente 27 pontos no Point Buy.");
+                          return;
+                        }
+                        setError("");
+                        setStep(getStepIndex("skills"));
+                      }} className="btn-gold text-xs px-6 py-4 font-bold rounded-xl flex items-center gap-1.5">
+                        Definir Perícias <ChevronRight className="w-4 h-4" />
+                      </Button>
+                    </div>
                   </div>
 
-                  <div className="flex justify-between items-center pt-2">
-                    <button onClick={() => setStep(3)} className="text-xs text-[#8a8a93] hover:text-white transition-colors">Voltar</button>
-                    <Button onClick={() => {
-                      if (!validatePointBuy(baseStats)) {
-                        setError("Todos os atributos base devem estar estritamente entre 8 e 15 na criação de personagens.");
-                        return;
-                      }
-                      setError("");
-                      setStep(5);
-                    }} className="btn-gold text-xs px-6 py-4 font-bold rounded-xl flex items-center gap-1.5">
-                      Definir Perícias <ChevronRight className="w-4 h-4" />
-                    </Button>
-                  </div>
                 </div>
-
               </div>
             </div>
           );
         })()}
 
-        {/* ── STEP 5: PERÍCIAS (SKILLS) ── */}
-        {step === 5 && (
+        {/* ── STEP 4: PERÍCIAS (SKILLS) ── */}
+        {step === getStepIndex("skills") && (
           <div className="space-y-6 animate-slide-up">
             <div className="border-b border-[#c9a84c]/20 pb-3 flex justify-between items-end">
               <div>
@@ -1530,7 +2624,7 @@ export default function CharacterWizard() {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               <div className="md:col-span-2 bg-[#0f0f18]/80 border border-primary/20 rounded-2xl p-6">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-96 overflow-y-auto pr-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {selectedClass?.skillsPool.map((skillName: string) => {
                     const isSelected = selectedSkills.includes(skillName);
                     const isFromBg = selectedBackground.skills.includes(skillName);
@@ -1543,6 +2637,7 @@ export default function CharacterWizard() {
                           if (isFromBg) return;
                           if (isSelected) {
                             setSelectedSkills(prev => prev.filter(s => s !== skillName));
+                            setSelectedExpertise(prev => prev.filter(s => s !== skillName));
                           } else if (selectedSkills.length < selectedClass.skillsCount) {
                             setSelectedSkills(prev => [...prev, skillName]);
                           }
@@ -1568,6 +2663,48 @@ export default function CharacterWizard() {
                     );
                   })}
                 </div>
+
+                {selectedClass?.name === "Ladino" && (
+                  <div className="mt-6 border-t border-white/10 pt-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-heading font-bold uppercase text-primary">Especialização do Ladino</p>
+                        <p className="mt-1 text-[10px] leading-relaxed text-zinc-500">
+                          Escolha duas proficiências. O bônus de proficiência será dobrado nesses testes.
+                        </p>
+                      </div>
+                      <span className="rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[9px] font-bold text-primary">
+                        {selectedExpertise.length}/2
+                      </span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {Array.from(new Set([...selectedBackground.skills, ...selectedSkills])).map(skillName => {
+                        const selected = selectedExpertise.includes(skillName);
+                        return (
+                          <button
+                            key={skillName}
+                            type="button"
+                            onClick={() => {
+                              setSelectedExpertise(previous => {
+                                if (previous.includes(skillName)) return previous.filter(skill => skill !== skillName);
+                                if (previous.length >= 2) return [...previous.slice(1), skillName];
+                                return [...previous, skillName];
+                              });
+                            }}
+                            aria-pressed={selected}
+                            className={`min-h-10 rounded-lg border px-2 text-[10px] font-bold transition-colors ${
+                              selected
+                                ? "border-primary bg-primary/15 text-primary"
+                                : "border-white/10 bg-black/20 text-zinc-500 hover:border-white/20 hover:text-zinc-200"
+                            }`}
+                          >
+                            {skillName}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="md:col-span-1 bg-[#0f0f18]/80 border border-primary/20 rounded-2xl p-6 flex flex-col justify-between">
@@ -1576,23 +2713,35 @@ export default function CharacterWizard() {
                   <div className="flex flex-col gap-2">
                     {selectedBackground.skills.map((s: string) => (
                       <div key={s} className="flex justify-between items-center text-xs p-1">
-                        <span className="text-[#8a8a93] font-bold">🛡️ {s}</span>
+                        <span className="text-[#8a8a93] font-bold flex items-center gap-1.5"><Shield className="w-3 h-3" /> {s}</span>
                         <span className="text-[9px] text-[#8a8a93] uppercase">Antecedente</span>
                       </div>
                     ))}
                     {selectedSkills.map(s => (
                       <div key={s} className="flex justify-between items-center text-xs p-1 border-t border-white/5 pt-2">
-                        <span className="text-white font-bold">🗡️ {s}</span>
+                        <span className="text-white font-bold flex items-center gap-1.5"><Swords className="w-3 h-3" /> {s}</span>
                         <span className="text-[9px] text-primary uppercase font-bold">Treinado</span>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="flex justify-between items-center pt-4 border-t border-white/5">
-                  <button onClick={() => setStep(getStepIndex("stats"))} className="text-xs text-[#8a8a93] hover:text-white transition-colors">Voltar</button>
-                  <Button onClick={() => setStep(getStepIndex(isSpellcaster ? "spells" : "identity"))} className="btn-gold text-xs">
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 border-t border-white/5 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setStep(getStepIndex("stats"))}
+                    className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-[10px] font-bold text-[#8a8a93] transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    Voltar
+                  </button>
+                  <Button
+                    type="button"
+                    onClick={() => setStep(getStepIndex(isSpellcaster ? "spells" : "identity"))}
+                    className="btn-gold min-h-11 min-w-0 whitespace-normal px-3 py-2 text-center text-[10px] font-black leading-tight sm:text-xs"
+                  >
                     {isSpellcaster ? "Definir Magias" : "Avançar para Identidade"}
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                   </Button>
                 </div>
               </div>
@@ -1600,55 +2749,58 @@ export default function CharacterWizard() {
           </div>
         )}
 
-        {/* ── STEP 6: SPELLS LIST ── */}
-        {step === 6 && (
+        {/* ── STEP 5: SPELLS LIST ── */}
+        {step === getStepIndex("spells") && (
           <div className="space-y-6 animate-slide-up">
             <div className="border-b border-[#c9a84c]/20 pb-3 flex justify-between items-end">
               <div>
                 <h2 className="text-3xl font-heading font-black text-[#c9a84c] uppercase tracking-wider">Livro de Feitiços (300+ Magias)</h2>
                 <p className="text-[#8a8a93] text-xs mt-1">
                   {isSpellcaster 
-                    ? `Filtros automáticos para ${selectedClass.name}. Escolha 2 Truques (Cantrips) e 2 Magias de 1º Círculo.` 
-                    : `${selectedClass?.name} não canaliza magias arcanas no nível 1. Prossiga para a identidade.`}
+                    ? `Filtros automáticos para ${selectedClass.name}. Escolha ${spellSelection.cantrips} Truque(s) e ${spellSelection.spells} Magia(s) de 1º Círculo.` 
+                    : (hasRacialCantripChoice ? `Sua herança de ${selectedRace.name} concede 1 Truque de Mago à sua escolha.` : `${selectedClass?.name} não canaliza magias arcanas no nível 1. Prossiga para a identidade.`)}
                 </p>
               </div>
-              {isSpellcaster && (
+              {(isSpellcaster || hasRacialCantripChoice) && (
                 <div className="bg-[#1a1025] border border-primary/30 rounded-xl px-4 py-2 flex gap-4 text-xs font-bold font-heading">
                   <div>
                     <span className="block text-[8px] text-[#8a8a93] uppercase">Truques</span>
-                    <span className="text-primary">{selectedCantrips.length}/2</span>
+                    <span className="text-primary">{selectedCantrips.length}/{spellSelection.cantrips}</span>
                   </div>
-                  <div>
-                    <span className="block text-[8px] text-[#8a8a93] uppercase">Magias Nv 1</span>
-                    <span className="text-primary">{selectedSpells.length}/2</span>
-                  </div>
+                  {isSpellcaster && (
+                    <div>
+                      <span className="block text-[8px] text-[#8a8a93] uppercase">Magias Nv 1</span>
+                      <span className="text-primary">{selectedSpells.length}/{spellSelection.spells}</span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
 
-            {!isSpellcaster ? (
+            {(!isSpellcaster && !hasRacialCantripChoice) ? (
               <div className="bg-[#0f0f18]/80 border border-primary/20 rounded-2xl p-10 text-center space-y-4">
                 <p className="text-sm text-[#8a8a93] font-serif italic">"Sua força reside no aço de sua espada e na tenacidade do seu escudo."</p>
                 <div className="flex justify-between items-center max-w-sm mx-auto">
-                  <button onClick={() => setStep(5)} className="text-xs text-[#8a8a93] hover:text-white transition-colors">Voltar</button>
-                  <Button onClick={() => setStep(7)} className="btn-gold text-xs">Avançar para Identidade</Button>
+                  <button onClick={() => setStep(getStepIndex("skills"))} className="text-xs text-[#8a8a93] hover:text-white transition-colors">Voltar</button>
+                  <Button onClick={() => setStep(getStepIndex("identity"))} className="btn-gold text-xs">Avançar para Identidade</Button>
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className={`grid grid-cols-1 ${isSpellcaster ? "md:grid-cols-2" : ""} gap-6`}>
                 {/* Cantrips (0) selector */}
                 <div className="bg-[#0f0f18]/80 border border-primary/20 rounded-2xl p-6 space-y-3">
                   <p className="text-[10px] font-heading font-bold text-primary/80 uppercase tracking-widest">Truques (Cantrips) Disponíveis ({availableCantrips.length})</p>
-                  <div className="space-y-2 h-72 overflow-y-auto pr-1">
+                  <div className="space-y-2">
                     {availableCantrips.map(c => {
                       const isSelected = selectedCantrips.includes(c.name_pt);
+                      const maxCantrips = spellSelection.cantrips;
                       return (
                         <div
                           key={c.id}
                           onClick={() => {
                             if (isSelected) {
                               setSelectedCantrips(prev => prev.filter(item => item !== c.name_pt));
-                            } else if (selectedCantrips.length < 2) {
+                            } else if (selectedCantrips.length < maxCantrips) {
                               setSelectedCantrips(prev => [...prev, c.name_pt]);
                             }
                           }}
@@ -1673,56 +2825,60 @@ export default function CharacterWizard() {
                 </div>
 
                 {/* Level 1 Spells selector */}
-                <div className="bg-[#0f0f18]/80 border border-primary/20 rounded-2xl p-6 space-y-3 flex flex-col justify-between">
-                  <div className="space-y-3">
-                    <p className="text-[10px] font-heading font-bold text-primary/80 uppercase tracking-widest">Magias de 1º Círculo ({availableSpells.length})</p>
-                    <div className="space-y-2 h-72 overflow-y-auto pr-1">
-                      {availableSpells.map(s => {
-                        const isSelected = selectedSpells.includes(s.name_pt);
-                        return (
-                          <div
-                            key={s.id}
-                            onClick={() => {
-                              if (isSelected) {
-                                setSelectedSpells(prev => prev.filter(item => item !== s.name_pt));
-                              } else if (selectedSpells.length < 2) {
-                                setSelectedSpells(prev => [...prev, s.name_pt]);
-                              }
-                            }}
-                            className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
-                              isSelected
-                                ? "bg-[#18182b] border-[#c9a84c]"
-                                : "bg-[#07070b] border-zinc-900 hover:border-zinc-800"
-                            }`}
-                          >
-                            <div className="flex justify-between items-center">
-                              <div>
-                                <span className="font-heading text-xs font-bold text-white uppercase">{s.name_pt}</span>
-                                <span className="block text-[8px] text-[#8a8a93] uppercase font-bold mt-0.5">{s.school}</span>
+                {isSpellcaster && (
+                  <div className="bg-[#0f0f18]/80 border border-primary/20 rounded-2xl p-6 space-y-3 flex flex-col justify-between">
+                    <div className="space-y-3">
+                      <p className="text-[10px] font-heading font-bold text-primary/80 uppercase tracking-widest">Magias de 1º Círculo ({availableSpells.length})</p>
+                      <div className="space-y-2">
+                        {availableSpells.map(s => {
+                          const isSelected = selectedSpells.includes(s.name_pt);
+                          return (
+                            <div
+                              key={s.id}
+                              onClick={() => {
+                                if (isSelected) {
+                                  setSelectedSpells(prev => prev.filter(item => item !== s.name_pt));
+                                } else if (selectedSpells.length < spellSelection.spells) {
+                                  setSelectedSpells(prev => [...prev, s.name_pt]);
+                                }
+                              }}
+                              className={`p-3 rounded-xl border text-left cursor-pointer transition-all ${
+                                isSelected
+                                  ? "bg-[#18182b] border-[#c9a84c]"
+                                  : "bg-[#07070b] border-zinc-900 hover:border-zinc-800"
+                              }`}
+                            >
+                              <div className="flex justify-between items-center">
+                                <div>
+                                  <span className="font-heading text-xs font-bold text-white uppercase">{s.name_pt}</span>
+                                  <span className="block text-[8px] text-[#8a8a93] uppercase font-bold mt-0.5">{s.school}</span>
+                                </div>
+                                {isSelected && <Check className="w-3.5 h-3.5 text-primary" />}
                               </div>
-                              {isSelected && <Check className="w-3.5 h-3.5 text-primary" />}
+                              <p className="text-[9px] text-[#8a8a93] mt-1 font-serif line-clamp-2">{s.description}</p>
                             </div>
-                            <p className="text-[9px] text-[#8a8a93] mt-1 font-serif line-clamp-2">{s.description}</p>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
+                )}
+              </div>
+            )}
 
-                  <div className="flex justify-between items-center pt-4 border-t border-white/5">
-                    <button onClick={() => setStep(5)} className="text-xs text-[#8a8a93] hover:text-white transition-colors">Voltar</button>
-                    <Button onClick={() => setStep(7)} className="btn-gold text-xs">
-                      Batizar Herói
-                    </Button>
-                  </div>
-                </div>
+            {(isSpellcaster || hasRacialCantripChoice) && (
+              <div className="flex justify-between items-center pt-4 border-t border-white/5 bg-[#0f0f18]/80 border border-primary/20 rounded-2xl p-6">
+                <button onClick={() => setStep(getStepIndex("skills"))} className="text-xs text-[#8a8a93] hover:text-white transition-colors">Voltar</button>
+                <Button onClick={() => setStep(getStepIndex("identity"))} className="btn-gold text-xs">
+                  Batizar Herói
+                </Button>
               </div>
             )}
           </div>
         )}
 
-        {/* ── STEP 7: IDENTITY (NAME & ALIGNMENT) ── */}
-        {step === 7 && (
+        {/* ── STEP 6: IDENTITY (NAME & ALIGNMENT) ── */}
+        {step === getStepIndex("identity") && (
           <div className="space-y-6 animate-slide-up max-w-2xl mx-auto w-full">
             <div className="border-b border-[#c9a84c]/20 pb-3">
               <h2 className="text-3xl font-heading font-black text-[#c9a84c] uppercase tracking-wider">Identidade & Destino</h2>
@@ -1733,13 +2889,22 @@ export default function CharacterWizard() {
               <div className="md:col-span-2 space-y-6">
                 <div className="space-y-2">
                   <label className="text-[10px] font-heading font-bold text-primary/80 uppercase tracking-widest block">Nome do Protagonista</label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    placeholder="Ex: Thorgar Barba-de-Ferro..."
-                    className="w-full bg-[#07070b]/60 border-b-2 border-transparent border-b-[#c9a84c]/20 px-4 py-3 text-xl text-[#e8dfc0] font-heading uppercase placeholder-zinc-700 outline-none focus:border-b-[#c9a84c] transition-colors"
-                  />
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={e => setName(e.target.value)}
+                      placeholder="Ex: Thorgar Barba-de-Ferro..."
+                      className="w-full bg-[#07070b]/60 border-b-2 border-transparent border-b-[#c9a84c]/20 px-4 py-3 pr-12 text-xl text-[#e8dfc0] font-heading uppercase placeholder-zinc-700 outline-none focus:border-b-[#c9a84c] transition-colors"
+                    />
+                    <button
+                      onClick={generateRandomName}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg text-primary/50 hover:text-primary hover:bg-primary/10 transition-colors"
+                      title="Gerar nome aleatório"
+                    >
+                      <Dices className="w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -1767,6 +2932,41 @@ export default function CharacterWizard() {
                     </button>
                   </div>
                 </div>
+
+                <details className="rounded-xl border border-primary/15 bg-black/20 p-4 text-left">
+                  <summary className="cursor-pointer text-xs font-heading font-bold uppercase tracking-wider text-primary">
+                    Personalidade e aparência
+                    <span className="ml-2 font-sans normal-case tracking-normal text-zinc-500">(opcional, recomendado)</span>
+                  </summary>
+                  <p className="mt-2 text-xs text-zinc-500">Campos clássicos da ficha. Você pode preenchê-los agora ou durante a sessão zero.</p>
+                  <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {[
+                      ["Traços de personalidade", personalityTraits, setPersonalityTraits],
+                      ["Ideais", ideals, setIdeals],
+                      ["Vínculos", bonds, setBonds],
+                      ["Defeitos", flaws, setFlaws],
+                    ].map(([label, value, setter]) => (
+                      <label key={label as string} className="space-y-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                        {label as string}
+                        <textarea
+                          value={value as string}
+                          onChange={e => (setter as React.Dispatch<React.SetStateAction<string>>)(e.target.value)}
+                          rows={2}
+                          className="mt-1 w-full resize-y rounded-lg border border-zinc-800 bg-[#07070b] px-3 py-2 text-xs font-normal normal-case tracking-normal text-[#e8dfc0] outline-none focus:border-primary"
+                        />
+                      </label>
+                    ))}
+                    <label className="space-y-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400 sm:col-span-2">
+                      Aparência (idade, altura, olhos, pele e cabelo)
+                      <textarea
+                        value={appearance}
+                        onChange={e => setAppearance(e.target.value)}
+                        rows={2}
+                        className="mt-1 w-full resize-y rounded-lg border border-zinc-800 bg-[#07070b] px-3 py-2 text-xs font-normal normal-case tracking-normal text-[#e8dfc0] outline-none focus:border-primary"
+                      />
+                    </label>
+                  </div>
+                </details>
 
                 {aiLore && (
                   <div className="rounded-xl p-4 border border-purple-500/20 text-xs text-purple-200 leading-relaxed font-serif italic border-l-2 border-purple-500/50 pl-4 bg-purple-950/5 animate-scale-in">
@@ -1806,8 +3006,8 @@ export default function CharacterWizard() {
         )}
 
 
-        {/* ── STEP 8: FINAL REVIEW (CONSAGRAÇÃO) ── */}
-        {step === 8 && (
+        {/* ── STEP 7: FINAL REVIEW (CONSAGRAÇÃO) ── */}
+        {step === getStepIndex("review") && (
           <div className="space-y-6 animate-scale-in max-w-2xl mx-auto w-full">
             <div className="text-center space-y-2">
               <h2 className="text-4xl font-heading font-black text-[#c9a84c] uppercase tracking-widest">Consagração da Lenda</h2>
@@ -1827,7 +3027,7 @@ export default function CharacterWizard() {
                     <h3 className="text-2xl sm:text-3xl font-heading font-black text-white uppercase mt-0.5 leading-tight">{name}</h3>
                     {selectedClass && (
                       <span className="inline-block text-[9px] bg-primary/10 border border-primary/30 text-primary font-bold px-2 py-0.5 rounded mt-1.5 uppercase tracking-wide">
-                        ⚔️ {selectedClass.name} ({selectedSubclass?.name || "Classe Padrão"})
+                        <Sword className="inline-block w-3 h-3 mr-1" /> {selectedClass.name}{selectedSubclass?.name ? ` (${selectedSubclass.name})` : ""}
                       </span>
                     )}
                   </div>
@@ -1854,7 +3054,7 @@ export default function CharacterWizard() {
                 <div className="flex flex-wrap gap-2">
                   {[...selectedBackground.skills, ...selectedSkills].map((s, idx) => (
                     <span key={idx} className="bg-zinc-900 border border-zinc-800 text-[10px] text-white px-2.5 py-1 rounded-lg">
-                      🛡️ {s}
+                      <Shield className="inline-block w-3 h-3 mr-1" /> {s}
                     </span>
                   ))}
                 </div>
@@ -1866,7 +3066,7 @@ export default function CharacterWizard() {
                   <div className="flex flex-wrap gap-2">
                     {[...selectedCantrips, ...selectedSpells].map((spell, idx) => (
                       <span key={idx} className="bg-primary/5 border border-primary/20 text-[10px] text-primary px-2.5 py-1 rounded-lg font-bold">
-                        🔮 {spell}
+                        <Wand2 className="inline-block w-3 h-3 mr-1" /> {spell}
                       </span>
                     ))}
                   </div>
@@ -1894,151 +3094,377 @@ export default function CharacterWizard() {
         )}
       </div>
 
-      {/* Portrait Customization Modal */}
-      {showPortraitModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4 animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md rounded-3xl border border-primary/30 p-6 shadow-[0_0_50px_rgba(156,128,51,0.25)] overflow-hidden text-left"
-            style={{ background: "linear-gradient(135deg, rgba(20,10,35,0.98), rgba(10,5,20,0.98))" }}>
-            <button onClick={() => { setShowPortraitModal(false); setCustomImageUrl(""); }} className="absolute top-4 right-4 text-gray-400 hover:text-white">
-              <X className="w-5 h-5" />
-            </button>
-            <div className="space-y-4 max-h-[80vh] overflow-y-auto pr-1">
-              <h3 className="font-heading text-xl font-bold text-primary">Personalizar Retrato</h3>
-              <p className="text-xs text-gray-400">Escolha os detalhes visuais do seu herói para gerar sua arte por IA, faça o upload de uma foto ou insira um link direto.</p>
-
-              {/* Opção Nova: GERAR IMAGEM POR IA */}
-              <div className="space-y-3 border-t border-white/5 pt-3">
-                <span className="text-[10px] text-gray-500 uppercase font-bold text-[#c9a84c]">Descreva o Visual para Gerar por IA</span>
-                <div className="bg-black/20 rounded-2xl p-3 border border-primary/20 space-y-3">
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => generateAiImage(false)}
-                      disabled={generatingAiImage}
-                      className="flex-1 h-9 rounded-lg bg-purple-600 hover:bg-purple-700 text-xs font-bold text-white transition-transform hover:scale-105 active:scale-100 flex items-center justify-center gap-1"
-                    >
-                      📷 {generatingAiImage ? "Conjurando..." : "Gerar Retrato"}
-                    </button>
-                    <button
-                      onClick={() => generateAiImage(true)}
-                      disabled={generatingAiImage}
-                      className="flex-1 h-9 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-bold text-white transition-transform hover:scale-105 active:scale-100 flex items-center justify-center gap-1"
-                    >
-                      🖼️ {generatingAiImage ? "Conjurando..." : "Gerar Corpo Inteiro"}
-                    </button>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {[
-                      { label: "Cabelo", value: aiHair, setter: setAiHair, placeholder: "Ex: Longo, negro e ondulado" },
-                      { label: "Olhos", value: aiEyes, setter: setAiEyes, placeholder: "Ex: Verdes brilhantes, amendoados" },
-                      { label: "Pele", value: aiSkin, setter: setAiSkin, placeholder: "Ex: Pálida com sardas" },
-                      { label: "Corpo", value: aiBody, setter: setAiBody, placeholder: "Ex: Atlético, 1.80m" },
-                      { label: "Cicatrizes", value: aiScars, setter: setAiScars, placeholder: "Ex: Cicatriz no olho esquerdo" },
-                      { label: "Tatuagens", value: aiTattoos, setter: setAiTattoos, placeholder: "Ex: Runas élficas no braço direito" },
-                      { label: "Roupa", value: aiClothing, setter: setAiClothing, placeholder: "Ex: Manto negro com capuz" },
-                      { label: "Cores Principais", value: aiColors, setter: setAiColors, placeholder: "Ex: Preto, dourado e carmesim" },
-                      { label: "Símbolos", value: aiSymbols, setter: setAiSymbols, placeholder: "Ex: Uma lua crescent prateada" },
-                    ].map((field, index) => (
-                      <div key={index} className="space-y-1">
-                        <span className="text-[10px] text-gray-400 uppercase font-bold">{field.label}</span>
-                        <Input
-                          placeholder={field.placeholder}
-                          value={field.value}
-                          onChange={e => field.setter(e.target.value)}
-                          className="bg-black/40 border-white/5 text-xs h-8 text-white focus:border-primary/40"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Opção 1: Upload de Arquivo */}
-              <div className="space-y-2 border-t border-white/5 pt-3">
-                <span className="text-[10px] text-gray-500 uppercase font-bold text-[#c9a84c]">Enviar foto do computador ou celular</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      const reader = new FileReader();
-                      reader.onloadend = () => {
-                        const base64String = reader.result as string;
-                        setImageUrl(base64String);
-                        setShowPortraitModal(false);
-                      };
-                      reader.readAsDataURL(file);
-                    }
-                  }}
-                  className="w-full text-xs text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 cursor-pointer"
-                />
-              </div>
-
-              {/* Opção 2: URL Direta */}
-              <div className="space-y-2 border-t border-white/5 pt-3">
-                <span className="text-[10px] text-gray-500 uppercase font-bold text-[#c9a84c]">Ou insira uma URL de imagem</span>
-                <div className="flex gap-2">
-                  <Input 
-                    placeholder="https://exemplo.com/foto.jpg" 
-                    value={customImageUrl} 
-                    onChange={e => setCustomImageUrl(e.target.value)} 
-                    className="bg-black/20 border-white/10 text-xs h-9 text-white placeholder-gray-600 focus:border-primary/50" 
-                  />
-                  <Button
-                    onClick={() => {
-                      if (customImageUrl.trim()) {
-                        setImageUrl(customImageUrl.trim());
-                        setCustomImageUrl("");
-                        setShowPortraitModal(false);
-                      }
-                    }}
-                    className="text-black text-xs font-bold px-3 h-9 shrink-0 rounded-lg hover:opacity-90"
-                    style={{ background: "linear-gradient(135deg, #9c8033, #c9a84c)" }}
-                  >
-                    Salvar
-                  </Button>
-                </div>
-              </div>
-
-              {/* Opção 3: Sugestões Premium CODEX */}
-              <div className="space-y-2 border-t border-white/5 pt-3">
-                <span className="text-[10px] text-gray-500 uppercase font-bold text-[#c9a84c]">Modelos do Códice D20</span>
-                <div className="grid grid-cols-4 gap-2">
-                  {PRESET_PORTRAITS.map((preset, idx) => (
-                    <button
-                      key={idx}
-                      onClick={() => {
-                        setImageUrl(preset.url);
-                        setShowPortraitModal(false);
-                      }}
-                      className="aspect-square rounded-xl overflow-hidden border border-white/10 hover:border-primary transition-all relative group text-left"
-                    >
-                      <img src={preset.url} alt={preset.name} className="w-full h-full object-cover" />
-                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                        <span className="text-[8px] font-bold text-white text-center px-1">{preset.name}</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="flex gap-2 border-t border-white/5 pt-3">
-                <Button 
-                  onClick={() => {
-                    setImageUrl(getRacePresetImage(selectedRace?.name));
-                    setShowPortraitModal(false);
-                  }}
-                  variant="ghost" 
-                  className="w-full hover:bg-red-500/15 border border-red-500/30 text-red-400 text-xs font-bold"
+      {/* Mobile contextual details sheet */}
+      {isMobileDetailOpen && (
+        <div className="fixed inset-0 z-[100] md:hidden">
+          <button
+            type="button"
+            aria-label="Fechar painel de detalhes"
+            onClick={() => setActiveMobileDetail(null)}
+            className="absolute inset-0 w-full h-full bg-black/75 backdrop-blur-sm cursor-default"
+          />
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-drawer-title"
+            onKeyDown={handleDrawerKeyDown}
+            className="absolute inset-x-0 bottom-0 h-[min(88dvh,760px)] bg-[#0c0d14] border-t border-primary/30 rounded-t-3xl shadow-[0_-24px_80px_rgba(0,0,0,0.75)] overflow-hidden flex flex-col animate-in slide-in-from-bottom duration-300"
+          >
+            <div className="shrink-0 px-4 py-3 border-b border-white/10 bg-[#09090e]/95 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[9px] text-primary uppercase tracking-[0.18em] font-bold">Detalhes da escolha</p>
+                <h2
+                  id="mobile-drawer-title"
+                  tabIndex={-1}
+                  className="text-base font-heading font-black text-white uppercase tracking-wide truncate focus:outline-none"
                 >
-                  Restaurar Padrão da Raça
-                </Button>
+                  {activeMobileDetail === "race" && selectedRace?.name}
+                  {activeMobileDetail === "class" && selectedClass?.name}
+                  {activeMobileDetail === "background" && selectedBackground?.name}
+                </h2>
               </div>
+              <button
+                type="button"
+                onClick={() => setActiveMobileDetail(null)}
+                aria-label="Fechar detalhes"
+                className="w-10 h-10 rounded-full border border-white/10 bg-white/5 text-[#a0a0aa] hover:text-white hover:bg-white/10 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar overscroll-contain">
+              {activeMobileDetail === "race" && renderRaceDetailsContent()}
+              {activeMobileDetail === "class" && renderClassDetailsContent()}
+              {activeMobileDetail === "background" && renderBackgroundDetailsContent()}
+            </div>
+
+            <div className="shrink-0 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] bg-[#09090e]/95 border-t border-white/10 flex items-center gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setActiveMobileDetail(null)}
+                aria-label="Voltar à lista de escolhas"
+                className="w-11 h-11 p-0 shrink-0 text-[#a0a0aa] hover:text-white border border-white/10"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <Button
+                type="button"
+                onClick={() => {
+                  if (activeMobileDetail === "race") setStep(getStepIndex("class"));
+                  if (activeMobileDetail === "class") setStep(getStepIndex("background"));
+                  if (activeMobileDetail === "background") setStep(getStepIndex("stats"));
+                  setActiveMobileDetail(null);
+                }}
+                className="btn-gold h-11 flex-1 text-xs font-black flex items-center justify-center gap-1.5"
+              >
+                Confirmar escolha <ChevronRight className="w-4 h-4" />
+              </Button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Portrait Customization Modal */}
+      {showPortraitModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-6 animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="portrait-dialog-title"
+        >
+          <div className="relative flex max-h-[92dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-primary/25 bg-[#0b0910] text-left shadow-[0_28px_100px_rgba(0,0,0,0.8)]">
+            <header className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-5 py-4 sm:px-6">
+              <div>
+                <p className="text-[9px] font-bold uppercase tracking-[0.2em] text-primary/70">Identidade visual</p>
+                <h3 id="portrait-dialog-title" className="mt-1 font-heading text-xl font-bold text-primary">
+                  Retrato do personagem
+                </h3>
+                <p className="mt-1 max-w-lg text-xs leading-relaxed text-zinc-400">
+                  Gere uma arte, envie uma imagem sua ou escolha um modelo pronto.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setShowPortraitModal(false); setCustomImageUrl(""); }}
+                aria-label="Fechar personalização do retrato"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 text-zinc-400 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+
+            <div className="grid shrink-0 grid-cols-3 border-b border-white/10 bg-black/20 p-2" role="tablist" aria-label="Origem do retrato">
+              {[
+                { id: "ai" as PortraitSource, label: "Gerar com IA", icon: Wand2 },
+                { id: "upload" as PortraitSource, label: "Enviar imagem", icon: Upload },
+                { id: "gallery" as PortraitSource, label: "Modelos", icon: Images },
+              ].map(option => {
+                const Icon = option.icon;
+                const selected = portraitSource === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setPortraitSource(option.id)}
+                    className={`flex min-h-10 items-center justify-center gap-2 rounded-lg px-2 text-[10px] font-bold uppercase tracking-wide transition-colors sm:text-xs ${
+                      selected
+                        ? "bg-primary text-black shadow-[0_6px_18px_rgba(201,168,76,0.18)]"
+                        : "text-zinc-500 hover:bg-white/5 hover:text-zinc-200"
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{option.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
+              {portraitSource === "ai" && (
+                <div className="grid gap-6 p-5 sm:grid-cols-[170px_minmax(0,1fr)] sm:p-6">
+                  <aside className="space-y-3">
+                    <div className="aspect-[4/5] overflow-hidden rounded-xl border border-white/10 bg-black/30">
+                      {imageUrl ? (
+                        <img src={imageUrl} alt="Prévia atual do personagem" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full items-center justify-center text-zinc-700">
+                          <User className="h-10 w-10" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
+                      <span className="block text-[9px] font-bold uppercase tracking-wider text-zinc-500">Base automática</span>
+                      <span className="mt-1 block text-xs font-bold text-zinc-200">{selectedRace?.name} · {selectedClass?.name}</span>
+                    </div>
+                  </aside>
+
+                  <div className="space-y-5">
+                    <fieldset className="space-y-2">
+                      <legend className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Enquadramento</legend>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[
+                          { id: "portrait" as PortraitFraming, label: "Retrato", help: "Rosto e torso", icon: Camera },
+                          { id: "full-body" as PortraitFraming, label: "Corpo inteiro", help: "Visual completo", icon: User },
+                        ].map(option => {
+                          const Icon = option.icon;
+                          const selected = portraitFraming === option.id;
+                          return (
+                            <button
+                              key={option.id}
+                              type="button"
+                              onClick={() => setPortraitFraming(option.id)}
+                              aria-pressed={selected}
+                              className={`rounded-xl border p-3 text-left transition-colors ${
+                                selected
+                                  ? "border-primary/70 bg-primary/10 text-white"
+                                  : "border-white/10 bg-black/20 text-zinc-400 hover:border-white/20"
+                              }`}
+                            >
+                              <Icon className={`mb-2 h-4 w-4 ${selected ? "text-primary" : "text-zinc-600"}`} />
+                              <span className="block text-xs font-bold">{option.label}</span>
+                              <span className="mt-0.5 block text-[9px] text-zinc-500">{option.help}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+
+                    <fieldset className="space-y-2">
+                      <legend className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Apresentação</legend>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { id: "masculino" as AiGender, label: "Masculina" },
+                          { id: "feminino" as AiGender, label: "Feminina" },
+                          { id: "neutro" as AiGender, label: "Neutra" },
+                        ].map(option => (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => setAiGender(option.id)}
+                            aria-pressed={aiGender === option.id}
+                            className={`min-h-9 rounded-lg border px-2 text-[10px] font-bold transition-colors ${
+                              aiGender === option.id
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-white/10 bg-black/20 text-zinc-500 hover:text-zinc-200"
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+
+                    <label className="block space-y-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                        Como esse personagem deve parecer?
+                      </span>
+                      <Textarea
+                        value={aiVisualBrief}
+                        onChange={event => setAiVisualBrief(event.target.value)}
+                        rows={4}
+                        placeholder="Ex.: guerreira veterana, olhar sereno, tranças prateadas, armadura marcada por batalhas e manto azul-escuro"
+                        className="resize-y border-white/10 bg-black/30 text-sm leading-relaxed text-white placeholder:text-zinc-600 focus-visible:border-primary"
+                      />
+                      <span className="block text-[9px] leading-relaxed text-zinc-600">
+                        Raça e classe já entram automaticamente. Descreva apenas o que torna seu herói único.
+                      </span>
+                    </label>
+
+                    <details className="rounded-xl border border-white/10 bg-black/20">
+                      <summary className="cursor-pointer px-4 py-3 text-[10px] font-bold uppercase tracking-wider text-zinc-400 hover:text-zinc-200">
+                        Ajustes avançados
+                      </summary>
+                      <div className="grid gap-3 border-t border-white/10 p-4 sm:grid-cols-2">
+                        {[
+                          { label: "Cabelo", value: aiHair, setter: setAiHair, placeholder: "Longo, negro e ondulado" },
+                          { label: "Olhos", value: aiEyes, setter: setAiEyes, placeholder: "Verdes brilhantes" },
+                          { label: "Pele", value: aiSkin, setter: setAiSkin, placeholder: "Pálida com sardas" },
+                          { label: "Corpo", value: aiBody, setter: setAiBody, placeholder: "Atlético, 1,80 m" },
+                          { label: "Cicatrizes", value: aiScars, setter: setAiScars, placeholder: "No olho esquerdo" },
+                          { label: "Tatuagens", value: aiTattoos, setter: setAiTattoos, placeholder: "Runas élficas" },
+                          { label: "Roupa", value: aiClothing, setter: setAiClothing, placeholder: "Manto com capuz" },
+                          { label: "Cores", value: aiColors, setter: setAiColors, placeholder: "Preto e dourado" },
+                          { label: "Símbolos", value: aiSymbols, setter: setAiSymbols, placeholder: "Lua crescente" },
+                        ].map(field => (
+                          <label key={field.label} className="space-y-1">
+                            <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-500">{field.label}</span>
+                            <Input
+                              placeholder={field.placeholder}
+                              value={field.value}
+                              onChange={event => field.setter(event.target.value)}
+                              className="h-9 border-white/10 bg-black/30 text-xs text-white"
+                            />
+                          </label>
+                        ))}
+                      </div>
+                    </details>
+
+                    <Button
+                      type="button"
+                      onClick={generateAiImage}
+                      disabled={generatingAiImage}
+                      className="btn-gold h-12 w-full justify-center gap-2 text-xs font-black"
+                    >
+                      <Wand2 className="h-4 w-4" />
+                      {generatingAiImage ? "Gerando arte..." : `Gerar ${portraitFraming === "full-body" ? "corpo inteiro" : "retrato"}`}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {portraitSource === "upload" && (
+                <div className="space-y-5 p-5 sm:p-6">
+                  <label className="flex min-h-48 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-primary/35 bg-primary/[0.04] px-6 text-center transition-colors hover:border-primary/70 hover:bg-primary/[0.07]">
+                    <Upload className="h-7 w-7 text-primary" />
+                    <span className="mt-3 text-sm font-bold text-white">Escolher imagem do dispositivo</span>
+                    <span className="mt-1 text-[10px] text-zinc-500">PNG, JPG ou WebP</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onloadend = () => {
+                          setImageUrl(reader.result as string);
+                          setShowPortraitModal(false);
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+
+                  <div className="flex items-center gap-3">
+                    <div className="h-px flex-1 bg-white/10" />
+                    <span className="text-[9px] font-bold uppercase tracking-widest text-zinc-600">ou use um link</span>
+                    <div className="h-px flex-1 bg-white/10" />
+                  </div>
+
+                  <label className="space-y-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">URL da imagem</span>
+                    <div className="flex gap-2">
+                      <div className="relative min-w-0 flex-1">
+                        <Link2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-600" />
+                        <Input
+                          placeholder="https://exemplo.com/personagem.jpg"
+                          value={customImageUrl}
+                          onChange={event => setCustomImageUrl(event.target.value)}
+                          className="h-11 border-white/10 bg-black/30 pl-10 text-xs text-white"
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        disabled={!customImageUrl.trim()}
+                        onClick={() => {
+                          setImageUrl(customImageUrl.trim());
+                          setCustomImageUrl("");
+                          setShowPortraitModal(false);
+                        }}
+                        className="btn-gold h-11 shrink-0 px-5 text-xs font-bold"
+                      >
+                        Usar imagem
+                      </Button>
+                    </div>
+                  </label>
+                </div>
+              )}
+
+              {portraitSource === "gallery" && (
+                <div className="p-5 sm:p-6">
+                  <div className="mb-4">
+                    <h4 className="text-sm font-bold text-white">Modelos do Códice</h4>
+                    <p className="mt-1 text-[10px] text-zinc-500">Escolha uma base pronta. Você poderá trocar depois.</p>
+                  </div>
+                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+                    {PRESET_PORTRAITS.map(preset => (
+                      <button
+                        key={preset.name}
+                        type="button"
+                        onClick={() => {
+                          setImageUrl(preset.url);
+                          setShowPortraitModal(false);
+                        }}
+                        className="group overflow-hidden rounded-xl border border-white/10 bg-black/30 text-left transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        <img src={preset.url} alt="" className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                        <span className="block truncate px-2 py-2 text-[9px] font-bold text-zinc-400 group-hover:text-white">{preset.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-black/20 px-5 py-3 sm:px-6">
+              <button
+                type="button"
+                onClick={() => {
+                  setImageUrl(getRacePresetImage(selectedRace?.name));
+                  setShowPortraitModal(false);
+                }}
+                className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-[10px] font-bold text-zinc-500 transition-colors hover:bg-white/5 hover:text-zinc-200"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Restaurar padrão da raça
+              </button>
+              <Button type="button" variant="ghost" onClick={() => setShowPortraitModal(false)} className="h-10 text-xs text-zinc-300">
+                Concluir
+              </Button>
+            </footer>
+          </div>
+        </div>
+      )}
+
+      <RaceFeatureDetailsModal
+        feature={activeRacialFeature}
+        onClose={() => setActiveRacialFeature(null)}
+      />
     </div>
   );
 }

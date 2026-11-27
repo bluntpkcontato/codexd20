@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { google } from '@ai-sdk/google';
 import { generateText } from 'ai';
+import { authorizeApiRequest, enforceRateLimit, readJsonBody } from '@/lib/server/apiSecurity';
 
 const SYSTEM_PROMPT = `Você é o Master Assistant do CODEX D20, um Dungeon Master veterano e carismático.
 Aja como um mentor, use citações sobre destino, perigo e heroísmo. 
@@ -39,6 +40,35 @@ function generateThematicMockResponse(userMessage: string, systemMessage: string
       charClass = "Bárbaro";
       name = "Grom Garra-de-Ferro";
     }
+
+    const raceMatches: Array<[string[], string]> = [
+      [["anão", "anao"], "Anão"],
+      [["elfo"], "Elfo"],
+      [["halfling"], "Halfling"],
+      [["tiefling"], "Tiefling"],
+      [["draconato"], "Draconato"],
+      [["meio-orc", "meio orc"], "Meio-Orc"],
+      [["gnomo"], "Gnomo"],
+      [["humano"], "Humano"],
+      [["orc"], "Orc"],
+    ];
+    const classMatches: Array<[string[], string]> = [
+      [["guerreiro"], "Guerreiro"],
+      [["mago"], "Mago"],
+      [["ladino"], "Ladino"],
+      [["clérigo", "clerigo"], "Clérigo"],
+      [["bárbaro", "barbaro"], "Bárbaro"],
+      [["bardo"], "Bardo"],
+      [["paladino"], "Paladino"],
+      [["patrulheiro"], "Patrulheiro"],
+      [["bruxo"], "Bruxo"],
+      [["feiticeiro"], "Feiticeiro"],
+      [["druida"], "Druida"],
+      [["monge"], "Monge"],
+    ];
+
+    race = raceMatches.find(([terms]) => terms.some(term => msg.includes(term)))?.[1] || race;
+    charClass = classMatches.find(([terms]) => terms.some(term => msg.includes(term)))?.[1] || charClass;
 
     return JSON.stringify({
       race: race,
@@ -124,7 +154,12 @@ Posso lhe orientar sobre **manobras de combate**, explicar o uso do **grimório 
 
 export async function POST(req: Request) {
   try {
-    const { messages } = await req.json();
+    const limited = enforceRateLimit(req, 10);
+    if (limited) return limited;
+    const unauthorized = await authorizeApiRequest(req);
+    if (unauthorized) return unauthorized;
+
+    const { messages } = await readJsonBody<{ messages: Array<{ role: "user" | "assistant" | "system"; content: string }> }>(req);
     
     if (!messages || !Array.isArray(messages)) {
       return NextResponse.json({ error: 'Invalid messages format' }, { status: 400 });
@@ -132,27 +167,62 @@ export async function POST(req: Request) {
 
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
     
-    if (!apiKey || apiKey.trim() === "") {
-      // Improved mock that parses the prompt
-      const sysMsg = messages[0]?.content || "";
-      const nameMatch = sysMsg.match(/personagem ([^,]+)/i);
-      const name = nameMatch ? nameMatch[1] : "Herói";
-      return NextResponse.json({ 
-        reply: `A fogueira estala, revelando o rosto marcado de ${name}. Seus olhos carregam o peso das antigas profecias, e o aço em sua cintura clama pelo sangue dos injustos. O Códice não tem as chaves mágicas (API Key) para ver todo o seu futuro, mas os deuses sabem que sua lenda será eterna.`
-      });
+    const url = new URL(req.url);
+    const isJson = url.searchParams.get("json") === "true";
+
+    if (!apiKey || apiKey.trim() === "" || apiKey.startsWith("AQ.")) {
+      if (isJson) {
+        const prompt = messages.filter(message => message.role === "user").pop()?.content || "";
+        const concept = JSON.parse(generateThematicMockResponse(prompt, "json")) as {
+          race: string;
+          char_class: string;
+          name: string;
+        };
+        return NextResponse.json({
+          reply: JSON.stringify({
+            ...concept,
+            background: "Herói do Povo",
+            alignment: "Caótico e Bom",
+            lore: `${concept.name}, ${concept.race} ${concept.char_class}, foi chamado pelo destino após uma tragédia ameaçar seu povo. Agora viaja em busca de poder, respostas e uma chance de transformar antigas cicatrizes em esperança.`
+          })
+        });
+      } else {
+        const userPrompt = messages.filter(message => message.role === "user").pop()?.content || "";
+        return NextResponse.json({ reply: generateThematicMockResponse(userPrompt, messages[0]?.content) });
+      }
     }
 
+    const geminiModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
     const result = await generateText({
-      model: google('gemini-2.0-flash'),
+      model: google(geminiModel),
       system: SYSTEM_PROMPT,
       messages: messages,
       temperature: 0.8,
+      abortSignal: AbortSignal.timeout(8_000),
     });
 
     return NextResponse.json({ reply: result.text });
     
-  } catch (error: any) {
-    console.error("Master Assistant Error:", error.message);
+  } catch (error: unknown) {
+    console.error("Master Assistant Error:", error instanceof Error ? error.message : "unknown error");
+    
+    // If the API call fails (e.g. invalid API key like AQ.xxx instead of AIza), fallback to mock!
+    const url = new URL(req.url);
+    const isJson = url.searchParams.get("json") === "true";
+    
+    if (isJson) {
+      return NextResponse.json({
+        reply: JSON.stringify({
+          race: "Tiefling",
+          char_class: "Bruxo",
+          background: "Herói do Povo",
+          alignment: "Caótico e Bom",
+          name: "Malakor Sombra",
+          lore: "Nascido sob um eclipse carmesim, Malakor forjou um pacto desesperado com as sombras para salvar seu vilarejo. Agora, ele carrega o peso de poderes proibidos e a desconfiança daqueles que jurou proteger."
+        })
+      });
+    }
+
     return NextResponse.json({ error: 'A magia falhou e a conexão se perdeu.' }, { status: 500 });
   }
 }

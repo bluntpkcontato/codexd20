@@ -3,7 +3,7 @@
     "id": "barbarian",
     "name": "Bárbaro",
     "hitDie": "d12",
-    "primaryStat": "FOR/DES",
+    "primaryStat": "FOR",
     "skillsCount": 2,
     "skillsPool": [
       "Adestrar Animais",
@@ -98,7 +98,7 @@
     "id": "monk",
     "name": "Monge",
     "hitDie": "d8",
-    "primaryStat": "FOR/DES",
+    "primaryStat": "DES/SAB",
     "skillsCount": 2,
     "skillsPool": [
       "Acrobacia",
@@ -114,7 +114,7 @@
     "id": "paladin",
     "name": "Paladino",
     "hitDie": "d10",
-    "primaryStat": "FOR/DES",
+    "primaryStat": "FOR/CAR",
     "skillsCount": 2,
     "skillsPool": [
       "Atletismo",
@@ -130,7 +130,7 @@
     "id": "ranger",
     "name": "Patrulheiro",
     "hitDie": "d10",
-    "primaryStat": "FOR/DES",
+    "primaryStat": "DES/SAB",
     "skillsCount": 3,
     "skillsPool": [
       "Adestrar Animais",
@@ -148,7 +148,7 @@
     "id": "rogue",
     "name": "Ladino",
     "hitDie": "d8",
-    "primaryStat": "FOR/DES",
+    "primaryStat": "DES",
     "skillsCount": 4,
     "skillsPool": [
       "Acrobacia",
@@ -213,21 +213,5 @@
       "Religião"
     ],
     "desc": "Classe lendária de D&D: Mago"
-  },
-  {
-    "id": "artificer",
-    "name": "Artífice",
-    "hitDie": "d8",
-    "primaryStat": "INT",
-    "skillsCount": 2,
-    "skillsPool": [
-      "Arcanismo",
-      "História",
-      "Investigação",
-      "Medicina",
-      "Natureza",
-      "Prestidigitação"
-    ],
-    "desc": "Mestre da invenção e do aprimoramento mágico, capaz de imbuir itens cotidianos com poder arcano."
   }
 ]

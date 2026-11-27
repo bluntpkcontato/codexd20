@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Cinzel_Decorative, Lora } from "next/font/google";
 import "./globals.css";
+import GlobalAudioPlayer from "@/components/character/GlobalAudioPlayer";
+import { GlobalChatbot } from "@/components/GlobalChatbot";
+import BetaFeedbackModal from "@/components/BetaFeedbackModal";
 
 const cinzel = Cinzel_Decorative({
   weight: ["400", "700", "900"],
@@ -29,7 +32,12 @@ export default function RootLayout({
       lang="pt-BR"
       className={`${cinzel.variable} ${lora.variable} h-full antialiased dark`}
     >
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+      <body className="min-h-full flex flex-col font-sans">
+        {children}
+        <GlobalAudioPlayer />
+        <GlobalChatbot />
+        <BetaFeedbackModal />
+      </body>
     </html>
   );
 }
